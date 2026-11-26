@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.svelte-build/
+.env*
+!.env.example
+supabase/.temp/
+playwright-report/
+test-results/
+next-env.d.ts
+*.tsbuildinfo
+output/playwright/
+.playwright-cli/

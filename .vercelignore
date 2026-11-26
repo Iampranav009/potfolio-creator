@@ -1,0 +1,8 @@
+.env*
+!.env.example
+.svelte-build/
+.next/
+.playwright-cli/
+output/
+supabase/.temp/
+test-results/
