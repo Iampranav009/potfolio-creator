@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contrast, draftSchema, handleSchema, snapshot, starter } from '../lib/profile.ts';
+import { contrast, draftSchema, handleSchema, profileAppearance, snapshot, starter } from '../lib/profile.ts';
 
 const featured = '00000000-0000-4000-8000-000000000001';
 const second = '00000000-0000-4000-8000-000000000002';
@@ -35,4 +35,19 @@ test('handles are canonical and contrast estimates meet known endpoints', () => 
   assert.equal(handleSchema.safeParse('hello-there').success, true);
   assert.equal(contrast('#ffffff', '#000000'), 21);
   assert.equal(contrast('#ffffff', '#ffffff'), 1);
+});
+
+test('publishing retains the banner, name font, gradient, and visible link icon', () => {
+  const draft = starter('Creator');
+  assert.equal(profileAppearance(draft).style['--profile-fill'], draft.design.background);
+  draft.banner = featured + '/' + second + '.webp';
+  draft.nameFont = 'classic';
+  draft.design.gradient = 'lilac';
+  draft.links = [{ id: featured, title: 'YouTube', url: 'https://youtube.com', visible: true, icon: 'youtube', iconColor: 'brand' }];
+  const document = snapshot(draft);
+  assert.equal(document.banner, draft.banner);
+  assert.deepEqual(document.links, draft.links);
+  assert.match(profileAppearance(document).style['--profile-name-font'], /Instrument Serif/);
+  assert.match(profileAppearance(document).style['--profile-fill'], /^linear-gradient/);
+  assert.equal(draftSchema.safeParse({ ...draft, banner: 'https://example.com/banner.png' }).success, false);
 });

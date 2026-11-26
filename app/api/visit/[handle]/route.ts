@@ -2,10 +2,12 @@ import { publishedProfile } from '@/lib/data';
 import { handleSchema, linkUrl } from '@/lib/profile';
 import { database } from '@/lib/supabase/server';
 import { z } from 'zod';
+import { cookies } from 'next/headers';
 
 type Context = { params: Promise<{ handle: string }> };
 
 async function record(handle: string, link_id: string | null) {
+  if ((await cookies()).get('portfolio_analytics')?.value === 'off') return;
   try {
     const { error } = await database().from('analytics').insert({ handle, link_id });
     if (error) throw error;

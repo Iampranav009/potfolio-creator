@@ -41,7 +41,13 @@ begin
   if public.portfolio_publish(creator, 10, '{}') <> 'conflict' then
     raise exception 'A stale revision published';
   end if;
-  if public.portfolio_publish(creator, 0, '{"name":"public version"}') <> 'published' then
+  if public.portfolio_publish(creator, 0, '{
+    "name":"public version",
+    "nameFont":"classic",
+    "banner":"5d988db1-3b71-4ae7-a04e-1aee368ecf81/52ec6fa2-1a37-497f-8c92-053bbb66a04e.webp",
+    "design":{"gradient":"lilac"},
+    "links":[{"icon":"youtube","iconColor":"brand"}]
+  }') <> 'published' then
     raise exception 'Publication failed';
   end if;
   perform public.portfolio_publish(creator, 0, '{"name":"duplicated revision"}');
@@ -91,7 +97,17 @@ reset role;
 
 set local role anon;
 do $$ begin
-  if not exists(select 1 from public.published_profiles where handle = 'qa-portfolio' and document->>'name' = 'public version') then
+  if not exists (
+    select 1 from public.published_profiles
+    where handle = 'qa-portfolio'
+      and document @> '{
+        "name":"public version",
+        "nameFont":"classic",
+        "banner":"5d988db1-3b71-4ae7-a04e-1aee368ecf81/52ec6fa2-1a37-497f-8c92-053bbb66a04e.webp",
+        "design":{"gradient":"lilac"},
+        "links":[{"icon":"youtube","iconColor":"brand"}]
+      }'
+  ) then
     raise exception 'Restore did not preserve the last publication';
   end if;
 end $$;

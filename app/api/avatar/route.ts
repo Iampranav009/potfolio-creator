@@ -8,7 +8,8 @@ export async function GET(request: Request) {
   if (!path || !/^[a-f0-9-]{36}[/][a-f0-9-]{36}[.](png|jpg|webp)$/.test(path)) return new Response(null, { status: 404 });
   const handle = handleSchema.safeParse(query.get('handle'));
   if (handle.success) {
-    if ((await publishedProfile(handle.data))?.avatar !== path) return new Response(null, { status: 404 });
+    const profile = await publishedProfile(handle.data);
+    if (!profile || (profile.avatar !== path && profile.banner !== path)) return new Response(null, { status: 404 });
   } else {
     const owner = await identity();
     if (!owner || !path.startsWith(owner + '/')) return new Response(null, { status: 404 });

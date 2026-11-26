@@ -106,7 +106,7 @@
     <Tabs.Content class="tab-content" value="activity">
       {#each summary.activity as event (event.id)}
         <div class="ops-row">
-          <div><strong>{event.kind}</strong><p>{event.detail} · By {emails.get(event.actor_id ?? '') ?? 'Unknown'}{event.subject_id && event.subject_id !== event.actor_id ? ' · ' + (emails.get(event.subject_id) ?? 'Unknown') : ''}</p></div>
+          <div><strong>{event.kind === 'report' ? 'Page report' : event.kind}</strong><p>{event.detail} · By {event.kind === 'report' ? 'Anonymous visitor' : emails.get(event.actor_id ?? '') ?? 'Unknown'}{event.subject_id && event.subject_id !== event.actor_id ? ' · ' + (emails.get(event.subject_id) ?? 'Unknown') : ''}</p></div>
           <time datetime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time>
         </div>
       {:else}<p class="empty">No activity yet.</p>{/each}

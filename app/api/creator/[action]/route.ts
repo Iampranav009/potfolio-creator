@@ -52,6 +52,7 @@ export async function POST(request: Request, { params }: Context) {
     if (!parsed.success) return problem('Check the draft fields and try again.', 400);
     const { revision, draft } = parsed.data;
     if (draft.avatar && !draft.avatar.startsWith(owner + '/')) return problem('Invalid avatar.', 400);
+    if (draft.banner && !draft.banner.startsWith(owner + '/')) return problem('Invalid banner.', 400);
     const result = checked(await db.from('profiles').update({ draft, revision: revision + 1 })
       .eq('owner_id', owner).eq('revision', revision).select('revision').maybeSingle());
     return result ? Response.json(result) : problem('A newer draft exists. Your edits are still available in this tab.', 409);
