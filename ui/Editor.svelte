@@ -153,6 +153,13 @@
     changed();
   }
 
+  function selectLinkIcon(link: Draft['links'][number], icon: NonNullable<Draft['links'][number]['icon']>) {
+    const previousDefault = link.icon ? linkIcon(link.icon).label : '';
+    if (!link.title.trim() || link.title === previousDefault) link.title = linkIcon(icon).label;
+    link.icon = icon;
+    changed();
+  }
+
   function removeBanner() {
     if (demoBanner) URL.revokeObjectURL(demoBanner);
     demoBanner = '';
@@ -248,7 +255,7 @@
                     <button type="button" class="icon-option" aria-pressed={!link.icon} onclick={() => { delete link.icon; changed(); }}>None</button>
                     {#each linkIconIds as id}
                       <button type="button" class="icon-option" aria-pressed={link.icon === id} aria-label={linkIcon(id).label} title={linkIcon(id).label}
-                        onclick={() => { link.icon = id; changed(); }}><LinkIcon {id} color="brand" /></button>
+                        onclick={() => selectLinkIcon(link, id)}><LinkIcon {id} color="brand" /></button>
                     {/each}
                   </div>
                     {#if link.icon && link.icon !== 'portfolio'}<label>Icon color<select value={link.iconColor ?? 'theme'} onchange={(event) => { link.iconColor = event.currentTarget.value === 'brand' ? 'brand' : 'theme'; changed(); }}><option value="theme">Match theme</option><option value="brand">Brand color</option></select></label>{/if}

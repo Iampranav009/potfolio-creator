@@ -19,7 +19,7 @@ export const gradients = {
   tide: { label: 'Tide', from: '#e9f6f5', to: '#b9dcca' },
   midnight: { label: 'Midnight', from: '#231f39', to: '#453662' },
 };
-export const linkIconIds = ['whatsapp', 'youtube', 'facebook', 'instagram', 'github', 'portfolio'] as const;
+export const linkIconIds = ['whatsapp', 'youtube', 'facebook', 'instagram', 'github', 'x', 'linkedin', 'portfolio'] as const;
 export const themes = {
   linen: { background: '#f7f0e6', text: '#30231d', button: '#eadacb', buttonText: '#30231d' },
   dusk: { background: '#282032', text: '#faf0ff', button: '#463851', buttonText: '#faf0ff' },
