@@ -25,16 +25,41 @@ export const themes = {
   dusk: { background: '#282032', text: '#faf0ff', button: '#463851', buttonText: '#faf0ff' },
   mint: { background: '#e1eddf', text: '#20382b', button: '#c2dbc5', buttonText: '#20382b' },
 };
+export const availabilityLabels = { available: 'Available for work', limited: 'Limited availability', unavailable: 'Currently unavailable' } as const;
+
 export const draftSchema = z.object({
   name: z.string().max(60),
   bio: z.string().max(300),
+  enquiriesEnabled: z.boolean().optional(),
+  subscribersEnabled: z.boolean().optional(),
+  enquiryEmailEnabled: z.boolean().optional(),
+  enquiryAskBudget: z.boolean().optional(),
+  enquiryAskService: z.boolean().optional(),
+  searchTitle: z.string().max(70).optional(),
+  searchDescription: z.string().max(160).optional(),
+  noIndex: z.boolean().optional(),
+  hideBranding: z.boolean().optional(),
+  availability: z.enum(['available', 'limited', 'unavailable']).optional(),
   avatar: imagePath.nullable(),
   banner: imagePath.nullable().optional(),
+  shareImage: imagePath.nullable().optional(),
   nameFont: z.enum(['modern', 'editorial', 'classic', 'mono']).optional(),
   header: z.enum(['compact', 'hero']),
+  contentLayout: z.enum(['compact', 'wide', 'grid']).optional(),
   socials: z.array(z.object({ label: z.string().max(30), url: z.string().max(2048) })).max(5),
   links: z.array(z.object({
     id: z.uuid(), title: z.string().max(80), url: z.string().max(2048), visible: z.boolean(),
+    archived: z.boolean().optional(),
+    startsAt: z.iso.datetime().optional(),
+    endsAt: z.iso.datetime().optional(),
+    kind: z.enum(['link', 'project', 'heading', 'text', 'image', 'video', 'service', 'whatsapp', 'testimonial', 'resume']).optional(),
+    whatsappNumber: z.string().max(32).optional(),
+    whatsappMessage: z.string().max(300).optional(),
+    image: imagePath.optional(),
+    resumeFile: z.string().regex(/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.pdf$/).optional(),
+    imageAlt: z.string().max(160).optional(),
+    description: z.string().max(240).optional(),
+    priceLabel: z.string().max(50).optional(),
     icon: z.enum(linkIconIds).optional(), iconColor: z.enum(['brand', 'theme']).optional(),
   })).max(50),
   featured: z.uuid().nullable(),
@@ -50,6 +75,34 @@ export const draftSchema = z.object({
 });
 
 export type Draft = z.infer<typeof draftSchema>;
+
+export function profileSearchPreview(profile: Draft) {
+  return {
+    title: profile.searchTitle?.trim() || (profile.name.trim() || 'Your name') + ' | Portfolio Link',
+    description: profile.searchDescription?.trim() || profile.bio.trim(),
+  };
+}
+
+export const portfolioTemplates = {
+  developer: { label: 'Developer', theme: 'dusk', sections: ['Selected projects', 'Open source', 'Contact'] },
+  designer: { label: 'Designer', theme: 'linen', sections: ['Selected work', 'Services', 'Contact'] },
+  photographer: { label: 'Photographer', theme: 'mint', sections: ['Gallery', 'Sessions', 'Bookings'] },
+  agency: { label: 'Agency', theme: 'dusk', sections: ['Case studies', 'Services', 'Client testimonials', 'Start a project'], pro: true, layout: 'grid', gradient: 'midnight' },
+  musician: { label: 'Musician', theme: 'dusk', sections: ['Latest releases', 'Live dates', 'Press and bookings'], pro: true, layout: 'wide', gradient: 'midnight' },
+  coach: { label: 'Coach', theme: 'mint', sections: ['Coaching programs', 'Client stories', 'Book a consultation'], pro: true, layout: 'wide', gradient: 'tide' },
+} as const;
+
+export function applyPortfolioTemplate(draft: Draft, template: keyof typeof portfolioTemplates, createId: () => string): Draft {
+  const preset = portfolioTemplates[template];
+  const { theme, sections } = preset;
+  const links = draft.links.length ? draft.links : sections.map(title => ({
+    id: createId(), title, url: '', visible: true, kind: 'heading' as const,
+  }));
+  return { ...draft, links, header: 'hero',
+    contentLayout: 'layout' in preset ? preset.layout : draft.contentLayout,
+    design: { ...draft.design, ...themes[theme], gradient: 'gradient' in preset ? preset.gradient : null } };
+}
+
 export type EditorState = {
   handle: string; revision: number; published_revision: number | null;
   suspended: boolean; draft: Draft; plan: 'free' | 'pro';
@@ -60,19 +113,83 @@ export function starter(name = ''): Draft {
     design: { ...themes.linen, shape: 'soft', font: 'sans' } };
 }
 
+export function hasDestination(block: Draft['links'][number]) {
+  return !block.kind || block.kind === 'link' || block.kind === 'project' || block.kind === 'service' || block.kind === 'whatsapp' || block.kind === 'resume';
+}
+
+export function isBlockActive(block: Draft['links'][number], now = Date.now()) {
+  return !block.archived && block.visible && (!block.startsAt || Date.parse(block.startsAt) <= now)
+    && (!block.endsAt || now < Date.parse(block.endsAt));
+}
+
+export function whatsappUrl(number = '', message = '') {
+  const digits = number.trim().replace(/^\+/, '').replace(/[ ()-]/g, '');
+  if (!/^[1-9]\d{6,14}$/.test(digits)) return null;
+  const url = new URL('https://wa.me/' + digits);
+  if (message.trim()) url.searchParams.set('text', message.trim());
+  return url.href;
+}
+
+export function blockUsesImage(block: Draft['links'][number]) {
+  return block.kind === 'image' || hasDestination(block);
+}
+
+export function videoPlayerUrl(value: string) {
+  const url = URL.parse(value);
+  if (!url || url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+  const host = url.hostname;
+  if (['youtu.be', 'youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host)) {
+    const id = host === 'youtu.be' ? url.pathname.slice(1)
+      : url.pathname === '/watch' ? url.searchParams.get('v')
+      : /^\/(?:shorts|embed)\/([^/]+)$/.exec(url.pathname)?.[1];
+    return id && /^[\w-]{11}$/.test(id) ? 'https://www.youtube.com/embed/' + id : null;
+  }
+  const match = host === 'player.vimeo.com' ? /^\/video\/(\d+)\/?$/.exec(url.pathname)
+    : ['vimeo.com', 'www.vimeo.com'].includes(host) ? /^\/(\d+)(?:\/([a-f\d]+))?\/?$/i.exec(url.pathname) : null;
+  if (!match) return null;
+  const hash = match[2] ?? url.searchParams.get('h');
+  if (hash !== null && !/^[a-f\d]{1,64}$/i.test(hash)) return null;
+  return 'https://player.vimeo.com/video/' + match[1] + (hash ? '?h=' + hash : '');
+}
+
 export function snapshot(input: Draft) {
   const draft = draftSchema.parse(input);
-  const links = draft.links.filter(link => link.visible);
+  const links = draft.links.filter(link => link.visible && !link.archived);
   if (!draft.name.trim()) throw new Error('Add a display name before publishing.');
-  if (links.some(link => !link.title.trim() || !linkUrl.safeParse(link.url).success)) {
-    throw new Error('Give each visible link a title and a valid HTTP or HTTPS address.');
+  if (links.some(link => !link.title.trim())) throw new Error('Give each visible block a title.');
+  if (links.some(link => link.startsAt && link.endsAt && Date.parse(link.startsAt) >= Date.parse(link.endsAt))) {
+    throw new Error('A scheduled block must end after it starts.');
+  }
+  if (links.some(link => link.kind === 'text' && !link.description?.trim())) throw new Error('Add body text to each visible text block.');
+  if (links.some(link => link.kind === 'testimonial' && !link.description?.trim())) throw new Error('Add a quote to each visible testimonial.');
+  if (links.some(link => link.kind === 'testimonial' && link.url && !linkUrl.safeParse(link.url).success)) {
+    throw new Error('Use a valid HTTP or HTTPS address for the testimonial source.');
+  }
+  if (links.some(link => link.kind === 'image' && !link.image)) throw new Error('Upload a file for each visible image block.');
+  if (links.some(link => link.kind === 'video' && !videoPlayerUrl(link.url))) throw new Error('Use a valid HTTPS YouTube or Vimeo video link.');
+  if (links.some(link => link.kind === 'whatsapp' && !whatsappUrl(link.whatsappNumber, link.whatsappMessage))) {
+    throw new Error('Enter a WhatsApp number with its country code.');
+  }
+  if (links.some(link => link.kind === 'resume' && !link.resumeFile && !linkUrl.safeParse(link.url).success)) {
+    throw new Error('Add a valid HTTP or HTTPS résumé URL.');
+  }
+  if (links.some(link => hasDestination(link) && link.kind !== 'whatsapp' && link.kind !== 'resume' && !linkUrl.safeParse(link.url).success)) {
+    throw new Error('Give each visible link or project a valid HTTP or HTTPS address.');
   }
   const socials = draft.socials.filter(social => social.label.trim() || social.url.trim());
   if (socials.some(social => !social.label.trim() || !linkUrl.safeParse(social.url).success)) {
     throw new Error('Give each social link a label and a valid HTTP or HTTPS address.');
   }
-  return { ...draft, name: draft.name.trim(), links, socials,
-    featured: links.some(link => link.id === draft.featured) ? draft.featured : null };
+  const publishedLinks = links.map(link => {
+    const { whatsappNumber, whatsappMessage, resumeFile, ...content } = link;
+    if (link.kind === 'whatsapp') return { ...content, url: whatsappUrl(whatsappNumber, whatsappMessage)!, icon: 'whatsapp' as const };
+    if (link.kind === 'resume' && resumeFile) return { ...content, url: '', resumeFile };
+    if (blockUsesImage(link)) return content;
+    const { image, imageAlt, ...withoutImage } = content;
+    return withoutImage;
+  });
+  return { ...draft, name: draft.name.trim(), links: publishedLinks, socials,
+    featured: links.some(link => hasDestination(link) && link.id === draft.featured) ? draft.featured : null };
 }
 
 export function contrast(first: string, second: string) {

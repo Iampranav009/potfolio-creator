@@ -22,6 +22,16 @@ export async function POST(request: Request, { params }: Context) {
   if (!owner) return problem('Sign in to continue.', 401);
   const { action } = await params;
   const db = database();
+  if (action === 'resume') {
+    const form = await request.formData().catch(() => null);
+    const file = form?.get('resume');
+    if (!(file instanceof File) || file.type !== 'application/pdf' || file.size > 2097152
+      || await file.slice(0, 5).text() !== '%PDF-') return problem('Choose a PDF up to 2 MB.', 400);
+    const path = owner + '/' + crypto.randomUUID() + '.pdf';
+    const { error } = await db.storage.from('portfolio-resumes').upload(path, file);
+    if (error) return problem('Could not upload the résumé. Try again.', 502);
+    return Response.json({ path });
+  }
   if (action === 'avatar') {
     const form = await request.formData().catch(() => null);
     const file = form?.get('avatar');
@@ -53,6 +63,9 @@ export async function POST(request: Request, { params }: Context) {
     const { revision, draft } = parsed.data;
     if (draft.avatar && !draft.avatar.startsWith(owner + '/')) return problem('Invalid avatar.', 400);
     if (draft.banner && !draft.banner.startsWith(owner + '/')) return problem('Invalid banner.', 400);
+    if (draft.shareImage && !draft.shareImage.startsWith(owner + '/')) return problem('Invalid sharing image.', 400);
+    if (draft.links.some(block => block.image && !block.image.startsWith(owner + '/'))) return problem('Invalid block image.', 400);
+    if (draft.links.some(block => block.resumeFile && !block.resumeFile.startsWith(owner + '/'))) return problem('Invalid résumé file.', 400);
     const result = checked(await db.from('profiles').update({ draft, revision: revision + 1 })
       .eq('owner_id', owner).eq('revision', revision).select('revision').maybeSingle());
     return result ? Response.json(result) : problem('A newer draft exists. Your edits are still available in this tab.', 409);

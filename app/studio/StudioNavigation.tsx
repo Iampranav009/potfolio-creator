@@ -3,12 +3,15 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { ChartNoAxesColumn, Link2, LogOut, PanelLeft, UserRound } from 'lucide-react';
+import { ChartNoAxesColumn, History, Inbox, Link2, LogOut, Mail, PanelLeft, UserRound } from 'lucide-react';
 import { signOut } from '../auth/actions';
 
 const links = [
   { href: '/studio', label: 'Editor', icon: Link2 },
   { href: '/studio/insights', label: 'Insights', icon: ChartNoAxesColumn },
+  { href: '/studio/enquiries', label: 'Enquiries', icon: Inbox },
+  { href: '/studio/subscribers', label: 'Subscribers', icon: Mail },
+  { href: '/studio/history', label: 'Version history', icon: History },
   { href: '/studio/account', label: 'Account', icon: UserRound },
 ];
 

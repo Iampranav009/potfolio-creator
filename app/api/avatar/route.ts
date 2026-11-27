@@ -1,5 +1,5 @@
 import { publishedProfile } from '@/lib/data';
-import { handleSchema } from '@/lib/profile';
+import { blockUsesImage, handleSchema, isBlockActive } from '@/lib/profile';
 import { database, identity } from '@/lib/supabase/server';
 
 export async function GET(request: Request) {
@@ -9,7 +9,9 @@ export async function GET(request: Request) {
   const handle = handleSchema.safeParse(query.get('handle'));
   if (handle.success) {
     const profile = await publishedProfile(handle.data);
-    if (!profile || (profile.avatar !== path && profile.banner !== path)) return new Response(null, { status: 404 });
+    if (!profile) return new Response(null, { status: 404 });
+    const usedByBlock = profile.links.some(block => block.image === path && blockUsesImage(block) && isBlockActive(block));
+    if (profile.avatar !== path && profile.banner !== path && profile.shareImage !== path && !usedByBlock) return new Response(null, { status: 404 });
   } else {
     const owner = await identity();
     if (!owner || !path.startsWith(owner + '/')) return new Response(null, { status: 404 });

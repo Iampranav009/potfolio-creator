@@ -22,3 +22,11 @@ Run `npm test` for profile validation, `npm run build` for the Svelte and Next.j
 5. Verify signup and password recovery, profile publishing, link redirects, Insights, and moderation. Verify that the post-publish webhook produces a row in `public.webhook_receipts`. Check the Next.js logs and Supabase `net._http_response` for delivery failures. After staging passes, repeat with the production project and URL.
 
 Creators share published pages at `/u/<handle>`. Changes are saved in a private draft until Publish succeeds. Admin plan assignments are manual.
+
+Optional enquiry alerts require a server-side `RESEND_API_KEY` and `PORTFOLIO_ENQUIRY_FROM` from a verified Resend sending domain. Creators turn on alerts in Studio and publish the setting. Alerts link to the private inbox and omit visitor details. Delivery is best-effort after the enquiry is saved.
+
+### Staging release check
+
+Use a dedicated test creator. Sign up, claim a handle, add a visible link, and publish. Reload Studio after reopening the browser and verify that the session persists. Save a draft edit and confirm that the public page only changes after publishing again.
+
+Run `node tests/smoke.mjs <site> <published-test-handle> <link-uuid> <link-destination>`. Copy the link UUID from the public link's `?link=` query parameter. The script sends the opt-out cookie and checks public rendering and routing. To verify that opt-out is honored in storage, record the Insights totals before and after running it on the dedicated profile. Then enable analytics in a browser, visit the page, follow the link, and confirm the view and click totals increase.

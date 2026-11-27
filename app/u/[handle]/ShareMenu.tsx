@@ -6,8 +6,8 @@ import { siFacebook, siInstagram, siReddit, siTelegram, siWhatsapp, siX } from '
 
 import { linkedIn } from '@/lib/link-icons';
 
-export function ShareMenu({ title, url, page = false, socials = [] }: {
-  title: string; url: string; page?: boolean; socials?: { label: string; url: string }[];
+export function ShareMenu({ title, url, page = false, qrPath, socials = [] }: {
+  title: string; url: string; page?: boolean; qrPath?: string; socials?: { label: string; url: string }[];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const address = useRef<HTMLInputElement>(null);
@@ -49,6 +49,7 @@ export function ShareMenu({ title, url, page = false, socials = [] }: {
         <input ref={address} readOnly value={url} aria-label="Share URL" />
         <button type="button" className="button primary" onClick={copy}><Copy size={16} /> Copy link</button>
       </div>
+      {qrPath && <p><a className="button secondary" href={qrPath} download>Download QR code</a></p>}
       <div className="share-channels share-channel-icons">
         {channels.map(([label, href, icon]) => {
           const name = label === 'Instagram' ? 'Copy link and open Instagram' : label;

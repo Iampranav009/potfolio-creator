@@ -1,0 +1,24 @@
+import { csvDocument } from '@/lib/csv';
+import { exportEnquiries } from '@/lib/data';
+import { identity } from '@/lib/supabase/server';
+import { enquiryStatuses, isEnquiryStatus } from '@/lib/enquiry-status';
+
+export async function GET() {
+  const headers = { 'Cache-Control': 'private, no-store' };
+  const owner = await identity();
+  if (!owner) return new Response(null, { status: 401, headers });
+  const rows = await exportEnquiries(owner);
+  if (!rows) return new Response(null, { status: 404, headers });
+
+  const csv = csvDocument([
+    ['Received (UTC)', 'Name', 'Email', 'Message', 'Service needed', 'Project budget', 'Status'],
+    ...rows.map(row => [row.created_at, row.name, row.email, row.message, row.service ?? '', row.budget ?? '',
+      isEnquiryStatus(row.status) ? enquiryStatuses[row.status] : '']),
+  ]);
+  return new Response('\ufeff' + csv, { headers: {
+    ...headers,
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="portfolio-enquiries.csv"',
+    'X-Content-Type-Options': 'nosniff',
+  } });
+}

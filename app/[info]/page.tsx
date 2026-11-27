@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
+import { analyticsBrowserCookie } from '@/lib/analytics-browser';
 
 const pages = {
   privacy: 'Privacy',
@@ -12,9 +13,11 @@ const pages = {
 async function savePreference(form: FormData) {
   'use server';
   const enabled = form.get('analytics') === 'on';
-  (await cookies()).set('portfolio_analytics', enabled ? 'on' : 'off', {
+  const jar = await cookies();
+  jar.set('portfolio_analytics', enabled ? 'on' : 'off', {
     path: '/', httpOnly: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 365,
   });
+  if (!enabled) jar.delete(analyticsBrowserCookie);
   redirect('/cookies?saved=1');
 }
 
@@ -33,7 +36,7 @@ export default async function InfoPage({ params, searchParams }: {
     <h1>{pages[info as keyof typeof pages]}</h1>
     {info === 'privacy' && <>
       <p>Public profiles show the name, bio, images, and links the account owner chooses to publish. Drafts are available to the account owner while editing.</p>
-      <p>Portfolio Link uses cookies to keep people signed in and remember analytics preferences. Profile owners can see aggregate views and link clicks. External sites have their own privacy practices.</p>
+      <p>Portfolio Link uses cookies to keep people signed in and remember analytics preferences. When analytics is enabled, a 90-day browser cookie helps estimate how many browsers visited each profile. Profile owners can also see aggregate views and clicks by device and country, and views by referring site. Analytics stores country codes and referring hostnames. External sites have their own privacy practices.</p>
       <Link href="/cookies">Manage cookie preferences</Link>
     </>}
     {info === 'cookies' && <>

@@ -7,7 +7,9 @@ export function ViewTracker({ handle }: { handle: string }) {
   useEffect(() => {
     if (tracked.current === handle) return;
     tracked.current = handle;
-    fetch('/api/visit/' + handle, { method: 'POST', keepalive: true }).catch(() => {});
+    const referrer = document.referrer ? new URL(document.referrer) : null;
+    const source = referrer && referrer.origin !== location.origin ? referrer.origin : null;
+    fetch('/api/visit/' + handle, { method: 'POST', keepalive: true, body: JSON.stringify({ source }) }).catch(() => {});
   }, [handle]);
   return null;
 }

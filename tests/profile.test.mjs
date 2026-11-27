@@ -1,9 +1,261 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contrast, draftSchema, handleSchema, profileAppearance, snapshot, starter } from '../lib/profile.ts';
+import { csvDocument } from '../lib/csv.ts';
+import { taggedCampaignUrl } from '../lib/campaign-url.ts';
+import { analyticsDevice } from '../lib/analytics-device.ts';
+import { clicksPer100Views } from '../lib/insight-rates.ts';
+
+test('click rate uses profile views, includes repeat clicks, and handles zero views', () => {
+  assert.equal(clicksPer100Views(1, 3), '33.3');
+  assert.equal(clicksPer100Views(3, 2), '150.0');
+  assert.equal(clicksPer100Views(0, 5), '0.0');
+  assert.equal(clicksPer100Views(1, 0), null);
+});
+import { analyticsReferrer } from '../lib/analytics-referrer.ts';
+import { featuredLinkRecommendation } from '../lib/insight-recommendations.ts';
+
+test('referral analytics stores only an external hostname', () => {
+  const site = 'https://portfolio.example/api/visit/creator';
+  assert.equal(analyticsReferrer('https://www.Example.com:8443/private?token=test#secret', site), 'example.com');
+  for (const referrer of ['https://www.portfolio.example/path', 'https://127.0.0.1/', 'file:///tmp/test', 'https://user:pass@example.com/', '', null]) {
+    assert.equal(analyticsReferrer(referrer, site), null);
+  }
+});
+
+test('analytics derives only coarse device categories', () => {
+  assert.equal(analyticsDevice('Mozilla/5.0 (Linux; Android 13; Pixel 7) Mobile'), 'mobile');
+  assert.equal(analyticsDevice('Mozilla/5.0 (Linux; Android 13; Tab) Chrome'), 'tablet');
+  assert.equal(analyticsDevice('Mozilla/5.0 (iPad; CPU OS 17_0) Mobile'), 'tablet');
+  assert.equal(analyticsDevice('Mozilla/5.0 (Windows NT 10.0; Win64)'), 'desktop');
+  assert.equal(analyticsDevice('Mozilla/5.0 (Linux; Android 13) Googlebot'), 'unknown');
+  assert.equal(analyticsDevice(null), 'unknown');
+});
+
+test('campaign tags preserve other query values and the destination fragment', () => {
+  const tagged = taggedCampaignUrl('https://example.com/?id=7&utm_source=old#section', 'utm_source', ' Website launch ');
+  const url = new URL(tagged);
+  assert.equal(url.searchParams.get('utm_source'), 'Website launch');
+  assert.equal(url.searchParams.get('id'), '7');
+  assert.equal(url.hash, '#section');
+  assert.equal(taggedCampaignUrl(tagged, 'utm_source', ''), 'https://example.com/?id=7#section');
+  assert.equal(taggedCampaignUrl('javascript:alert(1)', 'utm_source', 'bad'), null);
+});
+import { sendEnquiryEmail } from '../lib/enquiry-email.ts';
+
+test('enquiry email links to Studio and reports provider failures', async () => {
+  const config = { key: 'test-key', from: 'alerts@example.com', site: 'https://portfolio.example' };
+  await sendEnquiryEmail(config, 'creator@example.com', async (url, request) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    assert.equal(request.headers.Authorization, 'Bearer test-key');
+    const payload = JSON.parse(request.body);
+    assert.deepEqual(payload.to, ['creator@example.com']);
+    assert.match(payload.text, /https:\/\/portfolio\.example\/studio\/enquiries$/);
+    return new Response(null, { status: 200 });
+  });
+  await assert.rejects(sendEnquiryEmail(config, 'creator@example.com',
+    async () => new Response(null, { status: 503 })), /HTTP 503/);
+});
+
+test('CSV preserves quotes and line breaks and neutralizes spreadsheet formulas', () => {
+  assert.equal(csvDocument([['a,b', 'a"b', 'first\nsecond']]), '"a,b","a""b","first\nsecond"\r\n');
+  assert.equal(csvDocument([[' =1+1', '+2', '@SUM(1)', '＝3']]), '"\' =1+1","\'+2","\'@SUM(1)","\'＝3"\r\n');
+});
+import { applyPortfolioTemplate, contrast, draftSchema, handleSchema, isBlockActive, profileAppearance, profileSearchPreview, snapshot, starter, videoPlayerUrl } from '../lib/profile.ts';
 
 const featured = '00000000-0000-4000-8000-000000000001';
 const second = '00000000-0000-4000-8000-000000000002';
+
+test('publishing preserves a dedicated sharing image independently of the banner', () => {
+  const draft = starter('Creator');
+  draft.shareImage = `${featured}/${second}.png`;
+  assert.equal(snapshot(draft).shareImage, draft.shareImage);
+  assert.equal(snapshot(draft).banner, undefined);
+  assert.equal(draftSchema.safeParse({ ...draft, shareImage: 'https://example.com/image.png' }).success, false);
+});
+
+test('Agency template applies its layout and preserves existing portfolio content', () => {
+  const draft = starter('Studio');
+  draft.links = [{ id: featured, title: 'First project', url: 'https://example.com/project', visible: true }];
+  draft.featured = featured;
+  const styled = applyPortfolioTemplate(draft, 'agency', () => assert.fail('Existing blocks should be kept'));
+  assert.deepEqual(styled.links, draft.links);
+  assert.equal(snapshot(styled).featured, featured);
+  assert.equal(styled.contentLayout, 'grid');
+  assert.equal(styled.design.gradient, 'midnight');
+  const seeded = applyPortfolioTemplate(starter('Studio'), 'agency', () => crypto.randomUUID());
+  assert.deepEqual(seeded.links.map(link => link.title), ['Case studies', 'Services', 'Client testimonials', 'Start a project']);
+});
+
+test('recommendations require a clear active leader and skip the already featured link', () => {
+  const draft = starter('Creator');
+  draft.featured = featured;
+  draft.links = [
+    { id: featured, title: 'Featured work', url: 'https://example.com/work', visible: true },
+    { id: second, title: 'New project', url: 'https://example.com/project', visible: true },
+  ];
+  const counts = [{ link_id: featured, clicks: 8 }, { link_id: second, clicks: 15 }, { link_id: 'retired', clicks: 100 }];
+  assert.equal(featuredLinkRecommendation(draft.links, featured, counts)?.id, second);
+  assert.equal(featuredLinkRecommendation(draft.links, featured, [{ link_id: second, clicks: 9 }]), null);
+  assert.equal(featuredLinkRecommendation(draft.links, featured, [{ link_id: second, clicks: 15 }, { link_id: featured, clicks: 14 }]), null);
+  assert.equal(featuredLinkRecommendation(draft.links, second, counts), null);
+  assert.equal(featuredLinkRecommendation(draft.links.slice(0, 1), featured, counts), null);
+});
+
+test('testimonials require a quote and allow only HTTP sources', () => {
+  const draft = starter('Creator');
+  const quote = { id: featured, kind: 'testimonial', title: 'Client', description: '', url: '', visible: true };
+  draft.links = [quote];
+  assert.throws(() => snapshot(draft), /Add a quote/);
+  quote.description = 'Excellent work.';
+  assert.deepEqual(snapshot(draft).links, [quote]);
+  quote.url = 'javascript:alert(1)';
+  assert.throws(() => snapshot(draft), /testimonial source/);
+});
+
+test('archived blocks stay in drafts and never publish or serve as a featured link', () => {
+  const draft = starter('Creator');
+  const block = { id: featured, title: 'Old project', url: '', visible: true, archived: true };
+  draft.links = [block];
+  draft.featured = block.id;
+  assert.equal(isBlockActive(block), false);
+  assert.deepEqual(snapshot(draft).links, []);
+  assert.equal(snapshot(draft).featured, null);
+  assert.equal(draftSchema.parse(draft).links[0].id, featured);
+});
+
+test('résumé blocks require a public web URL and preserve the tracking ID', () => {
+  const draft = starter('Creator');
+  const block = { id: featured, kind: 'resume', title: 'Download résumé', url: 'file:///resume.pdf', visible: true };
+  draft.links = [block];
+  assert.throws(() => snapshot(draft), /valid HTTP or HTTPS résumé URL/);
+  block.url = 'https://example.com/resume.pdf';
+  draft.featured = block.id;
+  const published = snapshot(draft);
+  assert.deepEqual(published.links, [block]);
+  assert.equal(published.featured, block.id);
+});
+
+test('an uploaded résumé takes precedence and only publishes on a résumé block', () => {
+  const draft = starter('Creator');
+  const resumeFile = `${featured}/${second}.pdf`;
+  draft.links = [{ id: featured, kind: 'resume', title: 'Résumé', url: '', resumeFile, visible: true }];
+  assert.equal(snapshot(draft).links[0].resumeFile, resumeFile);
+  draft.links[0].url = 'https://example.com/resume.pdf';
+  assert.equal(snapshot(draft).links[0].url, '');
+  draft.links[0].kind = 'link';
+  assert.equal(snapshot(draft).links[0].resumeFile, undefined);
+});
+
+test('content layout survives publishing and remains optional for older profiles', () => {
+  const draft = starter('Creator');
+  assert.equal(snapshot({ ...draft, contentLayout: 'grid' }).contentLayout, 'grid');
+  assert.equal(snapshot(draft).contentLayout, undefined);
+});
+
+test('published search settings override defaults and keep the indexing preference', () => {
+  const draft = { ...starter('Creator'), bio: 'My work', searchTitle: '  Selected work  ', searchDescription: ' ', noIndex: true };
+  const published = snapshot(draft);
+  assert.deepEqual(profileSearchPreview(published), { title: 'Selected work', description: 'My work' });
+  assert.equal(published.noIndex, true);
+  assert.equal(profileSearchPreview(starter('Creator')).title, 'Creator | Portfolio Link');
+});
+
+test('scheduling includes the start and excludes the end without dropping future blocks at publish', () => {
+  const draft = starter('Creator');
+  const block = {
+    id: featured, title: 'Launch', url: 'https://example.com', visible: true,
+    startsAt: '2030-01-01T00:00:00Z', endsAt: '2030-02-01T00:00:00Z',
+  };
+  draft.links = [block];
+  assert.equal(isBlockActive(block, Date.parse(block.startsAt) - 1), false);
+  assert.equal(isBlockActive(block, Date.parse(block.startsAt)), true);
+  assert.equal(isBlockActive(block, Date.parse(block.endsAt)), false);
+  assert.deepEqual(snapshot(draft).links, [block]);
+  assert.throws(() => snapshot({ ...draft, links: [{ ...block, endsAt: block.startsAt }] }), /end after/);
+});
+
+test('WhatsApp blocks publish an encoded chat link using the configured number', () => {
+  const draft = starter('Creator');
+  draft.links = [{ id: featured, kind: 'whatsapp', title: 'Enquire', url: 'https://example.com', visible: true }];
+  assert.throws(() => snapshot(draft), /country code/);
+  draft.links[0].whatsappNumber = '+91 (98765) 43210';
+  draft.links[0].whatsappMessage = 'Hi! Can we talk?';
+  const block = snapshot(draft).links[0];
+  const url = new URL(block.url);
+  assert.equal(url.origin + url.pathname, 'https://wa.me/919876543210');
+  assert.equal(url.searchParams.get('text'), 'Hi! Can we talk?');
+  assert.equal(block.whatsappNumber, undefined);
+});
+
+test('availability and service pricing survive publishing with a tracked destination', () => {
+  const draft = starter('Creator');
+  draft.availability = 'limited';
+  draft.featured = featured;
+  draft.links = [{ id: featured, kind: 'service', title: 'Design consultation', url: '', visible: true, priceLabel: 'From ₹5,000' }];
+  assert.throws(() => snapshot(draft), /valid HTTP or HTTPS/);
+  draft.links[0].url = 'https://example.com/book';
+  const published = snapshot(draft);
+  assert.equal(published.availability, 'limited');
+  assert.equal(published.links[0].priceLabel, 'From ₹5,000');
+  assert.equal(published.featured, featured);
+});
+
+test('starter templates seed empty drafts and preserve existing blocks', () => {
+  const ids = [featured, second, '00000000-0000-4000-8000-000000000003'];
+  const draft = applyPortfolioTemplate(starter('Creator'), 'developer', () => ids.shift());
+  assert.deepEqual(snapshot(draft).links.map(block => block.title), ['Selected projects', 'Open source', 'Contact']);
+  const updated = applyPortfolioTemplate(draft, 'photographer', () => assert.fail('Existing blocks must be reused'));
+  assert.deepEqual(updated.links, draft.links);
+  assert.notEqual(updated.design.background, draft.design.background);
+});
+
+test('video embeds use known player origins and preserve Vimeo unlisted hashes', () => {
+  assert.equal(videoPlayerUrl('https://youtu.be/M7lc1UVf-VE?autoplay=1'), 'https://www.youtube.com/embed/M7lc1UVf-VE');
+  assert.equal(videoPlayerUrl('https://vimeo.com/76979871/123abc'), 'https://player.vimeo.com/video/76979871?h=123abc');
+  assert.equal(videoPlayerUrl('https://youtube.com.example.com/watch?v=M7lc1UVf-VE'), null);
+  assert.equal(videoPlayerUrl('https://player.vimeo.com/video/76979871?h=invalid'), null);
+  const draft = starter('Creator');
+  draft.links = [{ id: featured, kind: 'video', title: 'Reel', url: 'https://example.com', visible: true }];
+  assert.throws(() => snapshot(draft), /YouTube or Vimeo/);
+  draft.links[0].url = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
+  assert.deepEqual(snapshot(draft).links, draft.links);
+});
+
+test('image blocks require an upload and snapshots omit images from text blocks', () => {
+  const draft = starter('Creator');
+  const image = featured + '/' + second + '.webp';
+  draft.links = [{ id: featured, kind: 'image', title: 'Work sample', url: '', visible: true }];
+  assert.throws(() => snapshot(draft), /Upload a file/);
+  draft.links[0].image = image;
+  draft.links[0].imageAlt = 'A work sample';
+  assert.deepEqual(snapshot(draft).links, draft.links);
+  draft.links[0].kind = 'text';
+  draft.links[0].description = 'About my work';
+  assert.equal(snapshot(draft).links[0].image, undefined);
+});
+
+test('text blocks require body text and publish without destinations', () => {
+  const draft = starter('Creator');
+  draft.links = [{ id: featured, kind: 'text', title: 'About', description: ' ', url: '', visible: true }];
+  draft.featured = featured;
+  assert.throws(() => snapshot(draft), /body text/);
+  draft.links[0].description = 'Available for freelance projects.';
+  assert.deepEqual(snapshot(draft).links, draft.links);
+  assert.equal(snapshot(draft).featured, null);
+});
+
+test('section headings and project cards publish in order and only projects can be featured', () => {
+  const draft = starter('Creator');
+  draft.links = [
+    { id: featured, title: 'Selected work', url: '', visible: true, kind: 'heading' },
+    { id: second, title: 'Project', url: 'https://example.com', visible: true, kind: 'project', description: 'A case study' },
+  ];
+  draft.featured = featured;
+  assert.deepEqual(snapshot(draft).links, draft.links);
+  assert.equal(snapshot(draft).featured, null);
+  draft.featured = second;
+  assert.equal(snapshot(draft).featured, second);
+});
 
 test('a publish snapshot omits hidden links and clears a hidden CTA', () => {
   const draft = starter('  Sample Creator  ');

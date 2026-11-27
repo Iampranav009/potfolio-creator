@@ -37,6 +37,14 @@ export function creatorPublication(handle: string, revision: number) {
   })();
 }
 
+export async function profileHasProPlan(handle: string) {
+  const db = database();
+  const { data: profile } = await db.from('profiles').select('owner_id').eq('handle', handle).maybeSingle();
+  if (!profile) return false;
+  const { data: account } = await db.from('accounts').select('plan').eq('id', profile.owner_id).maybeSingle();
+  return account?.plan === 'pro';
+}
+
 async function readAll<T>(range: (start: number, end: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
   const rows: T[] = [];
   const size = 500;
@@ -65,6 +73,33 @@ export async function readOpsSummary() {
     }),
     activity: checked(activity)!,
   };
+}
+
+export async function exportEnquiries(owner: string) {
+  const db = database();
+  const profile = checked(await db.from('profiles').select('handle').eq('owner_id', owner).maybeSingle());
+  if (!profile) return null;
+  return readAll((start, end) => db.from('portfolio_enquiries')
+    .select('name,email,message,created_at,budget,service,status').eq('handle', profile.handle)
+    .order('created_at', { ascending: false }).order('id').range(start, end));
+}
+
+export async function exportSubscribers(owner: string) {
+  const db = database();
+  const profile = checked(await db.from('profiles').select('handle').eq('owner_id', owner).maybeSingle());
+  if (!profile) return null;
+  return readAll((start, end) => db.from('portfolio_subscribers')
+    .select('email,created_at').eq('handle', profile.handle).is('unsubscribed_at', null)
+    .order('created_at', { ascending: false }).order('email').range(start, end));
+}
+
+export async function enquiryNotificationRecipient(handle: string) {
+  const db = database();
+  const profile = checked(await db.from('profiles').select('owner_id').eq('handle', handle).maybeSingle());
+  if (!profile) return null;
+  const { data: { user }, error } = await db.auth.admin.getUserById(profile.owner_id);
+  if (error) throw error;
+  return user?.email_confirmed_at ? user.email ?? null : null;
 }
 
 export const opsSummary = unstable_cache(readOpsSummary, ['portfolio-ops'], { tags: ['portfolio-ops'], revalidate: 15 });
