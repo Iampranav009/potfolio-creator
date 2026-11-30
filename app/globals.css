@@ -257,7 +257,10 @@ input[type=color]{height:2.5rem;padding:.25rem;cursor:pointer}
 .studio-sidebar nav{display:grid;gap:.3rem}
 .studio-sidebar nav a{display:flex;align-items:center;gap:.65rem;padding:.72rem;border-radius:.65rem;text-decoration:none;font-size:.88rem;font-weight:800}
 .studio-sidebar nav a:hover,.studio-sidebar nav a[aria-current=page]{background:#f1ecfa;color:var(--strong)}
-.studio-sidebar form{margin-top:auto}
+.studio-sidebar > form{margin-top:auto}
+.studio-profiles{display:grid;gap:.55rem;min-width:0}
+.studio-profiles select{width:100%;min-width:0}
+.studio-profiles small{font-size:.78rem}
 .studio-sidebar .button{width:100%;justify-content:flex-start}
 .studio-main:not(:has(.editor-shell)){padding-top:4.25rem}
 .studio-main .editor-shell{max-width:none;padding:0;gap:0}

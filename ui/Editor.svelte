@@ -61,7 +61,7 @@
     const form = body instanceof FormData;
     const response = await fetch('/api/creator/' + action, {
       method: 'POST', headers: form ? undefined : { 'Content-Type': 'application/json' },
-      body: form ? body : JSON.stringify(body),
+      body: form ? body : JSON.stringify({ ...(body as Record<string, unknown>), handle: initial.handle }),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -160,7 +160,7 @@
 
   async function useLatest(keepLocal: boolean) {
     try {
-      const response = await fetch('/api/creator/state', { cache: 'no-store' });
+      const response = await fetch('/api/creator/state?handle=' + encodeURIComponent(initial.handle), { cache: 'no-store' });
       const { page } = await response.json();
       if (!response.ok || !page) throw new Error('Could not load the latest draft.');
       if (!keepLocal) {

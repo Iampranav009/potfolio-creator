@@ -2,7 +2,8 @@
   import { Tabs } from 'bits-ui';
   import { untrack } from 'svelte';
 
-  type User = { id: string; email: string; handle: string; plan: 'free' | 'pro'; suspended: boolean; published: string | null; created_at: string };
+  type Profile = { handle: string; suspended: boolean; published: string | null };
+  type User = { id: string; email: string; plan: 'free' | 'pro'; created_at: string; profiles: Profile[] };
   type Activity = { id: string; kind: string; detail: string; created_at: string; actor_id: string | null; subject_id: string | null };
   type Summary = { users: User[]; activity: Activity[] };
   let { initial }: { initial: Summary } = $props();
@@ -13,17 +14,24 @@
   let sort = $state('newest');
   let error = $state('');
   let busy = $state(false);
-  let selected = $state<User | null>(null);
+  let selected = $state<(Profile & { id: string }) | null>(null);
   let reason = $state('');
   let users = $derived(summary.users.filter(user => {
-    const state = user.suspended ? 'suspended' : user.published ? 'published' : 'unpublished';
-    return (!plan || user.plan === plan) && (!status || status === state) &&
-      (user.email + ' ' + user.handle).toLowerCase().includes(search.trim().toLowerCase());
+    return (!plan || user.plan === plan) &&
+      (!status || (!user.profiles.length && status === 'unpublished') || user.profiles.some(profile => status === profileStatus(profile))) &&
+      [user.email, ...user.profiles.map(profile => profile.handle)].some(value => value.toLowerCase().includes(search.trim().toLowerCase()));
   }).sort((a, b) => sort === 'email' ? a.email.localeCompare(b.email) : sort === 'oldest'
     ? a.created_at.localeCompare(b.created_at) : b.created_at.localeCompare(a.created_at)));
   let emails = $derived(new Map(summary.users.map(user => [user.id, user.email])));
 
-  async function change(user: User, action: string, value: string) {
+  let pages = $derived(summary.users.flatMap(user => user.profiles.filter(profile => profile.published)
+    .map(profile => ({ ...profile, id: user.id }))));
+
+  function profileStatus(profile: Profile) {
+    return profile.suspended ? 'suspended' : profile.published ? 'published' : 'unpublished';
+  }
+
+  async function change(user: { id: string }, action: string, value: string) {
     busy = true;
     error = '';
     try {
@@ -61,7 +69,7 @@
       event.preventDefault();
       if (selected) void change(selected, selected.suspended ? 'restore' : 'suspend', reason);
     }}>
-      <h2>{selected.suspended ? 'Restore' : 'Suspend'} @{selected.handle}</h2>
+      <h2>{selected.suspended ? 'Restore' : 'Suspend'} all profiles for @{selected.handle}’s account</h2>
       <label>Reason<textarea required maxlength="300" bind:value={reason}></textarea></label>
       <div class="link-actions">
         <button class="button primary" disabled={busy || !reason.trim()}>Confirm</button>
@@ -85,7 +93,11 @@
       </div>
       {#each users as user (user.id)}
         <div class="ops-row">
-          <div><strong>{user.email}</strong><p>{user.handle ? '@' + user.handle : 'No handle'} · {user.suspended ? 'Suspended' : user.published ? 'Published' : 'Unpublished'}</p></div>
+          <div><strong>{user.email}</strong>
+            {#each user.profiles as profile (profile.handle)}
+              <p>@{profile.handle} · {profileStatus(profile)}</p>
+            {:else}<p>No handle</p>{/each}
+          </div>
           <label class="ops-plan">Plan
             <select aria-label={'Plan for ' + user.email} value={user.plan} disabled={busy} onchange={(event) => {
               const value = event.currentTarget.value; event.currentTarget.value = user.plan; void change(user, 'plan', value);
@@ -95,7 +107,7 @@
       {:else}<p class="empty">No users match your filters.</p>{/each}
     </Tabs.Content>
     <Tabs.Content class="tab-content" value="pages">
-      {#each summary.users.filter(user => user.published) as user (user.id)}
+      {#each pages as user (user.handle)}
         <div class="ops-row">
           <div>{#if user.suspended}<strong>@{user.handle}</strong>{:else}<a href={'/u/' + user.handle} target="_blank" rel="noreferrer">@{user.handle} ↗</a>{/if}
           <p>{user.suspended ? 'Suspended' : 'Published'}</p></div>

@@ -6,7 +6,8 @@ export async function GET(request: Request) {
   const headers = { 'Cache-Control': 'private, no-store' };
   const owner = await identity();
   if (!owner) return new Response(null, { status: 401, headers });
-  const report = await readInsights(owner, new URL(request.url).searchParams.get('days') ?? undefined);
+  const params = new URL(request.url).searchParams;
+  const report = await readInsights(owner, params.get('days') ?? undefined, params.get('handle') ?? undefined);
   if (!report) return new Response(null, { status: 404, headers });
   const csv = csvDocument([
     ['Row type', 'Date (UTC)', 'Link ID', 'Link title', 'Views', 'Clicks', 'Device', 'Traffic source', 'Estimated unique browsers', 'Country', 'Clicks per 100 profile views'],

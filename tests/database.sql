@@ -113,4 +113,37 @@ do $$ begin
 end $$;
 reset role;
 
+set local role service_role;
+do $$
+declare
+  creator uuid := '5d988db1-3b71-4ae7-a04e-1aee368ecf81';
+  operator uuid := 'ee56d42d-01cb-45f4-bcc2-dd200a80eb79';
+begin
+  perform public.portfolio_moderate(operator, creator, 'plan', 'free');
+  if public.portfolio_claim(creator, 'qa-business', '{"name":"Business"}', null) <> 'created'
+    or public.portfolio_claim(creator, 'qa-team', '{"name":"Team"}', null) <> 'created'
+    or public.portfolio_claim(creator, 'qa-fourth', '{}', null) <> 'limit' then
+    raise exception 'Free accounts must be limited to three profiles including existing ones';
+  end if;
+  if public.portfolio_claim(operator, 'qa-business', '{}', null) <> 'taken'
+    or public.portfolio_publish(operator, 'qa-business', 0, '{}') <> 'conflict' then
+    raise exception 'Another account accessed an existing handle';
+  end if;
+  if public.portfolio_publish(creator, 'qa-business', 0, '{"name":"Business"}') <> 'published'
+    or (select document->>'name' from public.published_profiles where handle = 'qa-portfolio') <> 'public version' then
+    raise exception 'Publishing a second profile changed the original';
+  end if;
+  if not exists (select 1 from public.portfolio_versions where handle = 'qa-business' and revision = 0) then
+    raise exception 'Version history was not written for the selected profile';
+  end if;
+  perform public.portfolio_moderate(operator, creator, 'plan', 'pro');
+  perform public.portfolio_moderate(operator, creator, 'suspend', 'Test');
+  if public.portfolio_claim(creator, 'qa-fourth', '{}', null) <> 'created'
+    or public.portfolio_publish(creator, 'qa-fourth', 0, '{}') <> 'suspended'
+    or exists (select 1 from public.published_profiles where handle in ('qa-business', 'qa-portfolio') and not suspended) then
+    raise exception 'Pro profile creation or account moderation failed';
+  end if;
+end $$;
+reset role;
+
 rollback;

@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 export default async function Enquiries({ searchParams }: { searchParams: Promise<{ status?: string; page?: string; result?: string }> }) {
   const { page } = await creator(await requireIdentity());
+  const handle = page?.handle;
   const filters = await searchParams;
   const status = isEnquiryStatus(filters.status) ? filters.status : null;
   const requestedPage = Number(filters.page);
@@ -26,7 +27,7 @@ export default async function Enquiries({ searchParams }: { searchParams: Promis
 
   async function updateStatus(form: FormData) {
     'use server';
-    const { page } = await creator(await requireIdentity());
+    const { page } = await creator(await requireIdentity(), handle);
     const id = z.uuid().safeParse(form.get('id'));
     const next = form.get('status');
     if (!page || !id.success || !isEnquiryStatus(next)) redirect(returnTo + '&result=failed');
@@ -43,7 +44,7 @@ export default async function Enquiries({ searchParams }: { searchParams: Promis
         <Link href={inboxUrl(null)} aria-current={status === null ? 'page' : undefined}>All</Link>
         {Object.entries(enquiryStatuses).map(([key, label]) => <Link key={key} href={inboxUrl(key)} aria-current={status === key ? 'page' : undefined}>{label}</Link>)}
       </nav>
-      <a className="button secondary" href="/studio/enquiries/export" download>Download enquiries CSV</a>
+      <a className="button secondary" href={'/studio/enquiries/export?handle=' + encodeURIComponent(page.handle)} download>Download enquiries CSV</a>
     </>}
     {filters.result === 'saved' && <p role="status">Enquiry status updated.</p>}
     {filters.result === 'failed' && <p role="alert">Could not update the enquiry status. Try again.</p>}

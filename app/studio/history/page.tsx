@@ -13,6 +13,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const { result, before } = await searchParams;
   if (!page || page.plan !== 'pro') return <section className="inner-page"><h1>Version history</h1><p>Version history is available on Pro.</p></section>;
   const expectedRevision = page.revision;
+  const handle = page.handle;
   const cursor = revisionNumber.safeParse(before);
   const query = database().from('portfolio_versions').select('revision,published_at').eq('handle', page.handle);
   if (cursor.success) query.lt('revision', cursor.data);
@@ -21,7 +22,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   async function restore(form: FormData) {
     'use server';
     const owner = await requireIdentity();
-    const { page } = await creator(owner);
+    const { page } = await creator(owner, handle);
     const selected = revisionNumber.safeParse(form.get('revision'));
     if (!page || page.plan !== 'pro' || !selected.success) redirect(path + '?result=failed');
     if (page.revision !== expectedRevision) redirect(path + '?result=conflict');
@@ -31,7 +32,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
     const draft = draftSchema.safeParse(version?.draft);
     if (readError || !draft.success) redirect(path + '?result=failed');
     const { data, error } = await db.from('profiles').update({ draft: draft.data, revision: expectedRevision + 1 })
-      .eq('owner_id', owner).eq('revision', expectedRevision).select('revision').maybeSingle();
+      .eq('owner_id', owner).eq('handle', handle).eq('revision', expectedRevision).select('revision').maybeSingle();
     redirect(path + '?result=' + (error ? 'failed' : data ? 'restored' : 'conflict'));
   }
 

@@ -12,8 +12,8 @@ type Report = {
   links: { link_id: string; clicks: number }[];
 };
 
-export async function readInsights(owner: string, requested: string | undefined) {
-  const { page } = await creator(owner);
+export async function readInsights(owner: string, requested: string | undefined, handle?: string) {
+  const { page } = await creator(owner, handle);
   if (!page || page.published_revision === null) return null;
   const range = insightRanges.find(days => String(days) === requested) ?? 30;
   const today = Math.floor(Date.now() / dayMs) * dayMs;
@@ -46,5 +46,5 @@ export async function readInsights(owner: string, requested: string | undefined)
     .map(row => ({ ...row, name: row.country_code ? countryNames.of(row.country_code) ?? row.country_code : 'Unknown' }));
   const eligibleLinks = document?.links.filter(link => hasDestination(link) && isBlockActive(link)) ?? [];
   const recommendation = page.suspended ? null : featuredLinkRecommendation(eligibleLinks, document?.featured ?? null, report.links);
-  return { range, days, totals, links, devices, referrers, browsers, countries, recommendation };
+  return { handle: page.handle, range, days, totals, links, devices, referrers, browsers, countries, recommendation };
 }

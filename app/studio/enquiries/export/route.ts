@@ -3,11 +3,11 @@ import { exportEnquiries } from '@/lib/data';
 import { identity } from '@/lib/supabase/server';
 import { enquiryStatuses, isEnquiryStatus } from '@/lib/enquiry-status';
 
-export async function GET() {
+export async function GET(request: Request) {
   const headers = { 'Cache-Control': 'private, no-store' };
   const owner = await identity();
   if (!owner) return new Response(null, { status: 401, headers });
-  const rows = await exportEnquiries(owner);
+  const rows = await exportEnquiries(owner, new URL(request.url).searchParams.get('handle') ?? undefined);
   if (!rows) return new Response(null, { status: 404, headers });
 
   const csv = csvDocument([

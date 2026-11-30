@@ -8,6 +8,7 @@ const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
 export default async function Subscribers({ searchParams }: { searchParams: Promise<{ email?: string; result?: string }> }) {
   const { page } = await creator(await requireIdentity());
+  const handle = page?.handle;
   const { email, result } = await searchParams;
   const search = emailSchema.safeParse(email);
   const query = page ? database().from('portfolio_subscribers').select('email,created_at')
@@ -18,7 +19,7 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
 
   async function unsubscribe(form: FormData) {
     'use server';
-    const { page } = await creator(await requireIdentity());
+    const { page } = await creator(await requireIdentity(), handle);
     const target = emailSchema.safeParse(form.get('email'));
     if (!page || !target.success) redirect(path + '?result=failed');
     const { error } = await database().from('portfolio_subscribers').update({ unsubscribed_at: new Date().toISOString() })
@@ -32,7 +33,7 @@ export default async function Subscribers({ searchParams }: { searchParams: Prom
     {result === 'unsubscribed' && <p role="status">The address is no longer included in subscriber exports.</p>}
     {result === 'failed' && <p role="alert">Could not unsubscribe the address. Try again.</p>}
     {page && <>
-      <a className="button secondary" href="/studio/subscribers/export" download>Download all subscribers CSV</a>
+      <a className="button secondary" href={'/studio/subscribers/export?handle=' + encodeURIComponent(page.handle)} download>Download all subscribers CSV</a>
       <form method="get" action={path}>
         <label>Find by email<input type="email" name="email" defaultValue={email} maxLength={254} required /></label>
         <button className="button secondary">Search</button>

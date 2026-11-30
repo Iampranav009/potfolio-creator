@@ -13,7 +13,7 @@ export default async function Insights({ searchParams }: { searchParams: Promise
       {insightRanges.map(days => <Link key={days} className={'button ' + (range === days ? 'primary' : 'secondary')}
         aria-current={range === days ? 'page' : undefined} href={'/studio/insights?days=' + days}>Last {days} days</Link>)}
     </nav>
-    <p><a className="button secondary" href={'/studio/insights/export?days=' + range}>Download CSV</a></p>
+    <p><a className="button secondary" href={'/studio/insights/export?days=' + range + '&handle=' + encodeURIComponent(report.handle)}>Download CSV</a></p>
     <div className="insight-grid"><div className="link-card"><p>Profile views</p><h2>{totals.views}</h2></div>
       <div className="link-card"><p>Link clicks</p><h2>{totals.clicks}</h2></div>
       <div className="link-card"><p>Clicks per 100 views</p><h2>{clicksPer100Views(totals.clicks, totals.views) ?? '—'}</h2></div>

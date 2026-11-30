@@ -6,5 +6,5 @@ import { Claim } from './Claim';
 export default async function Studio() {
   const { page } = await creator(await requireIdentity());
   if (!page) return <Claim />;
-  return <Screen screen="editor" data={{ initial: page, site: process.env.NEXT_PUBLIC_SITE_URL || '' }} />;
+  return <Screen key={page.handle} screen="editor" data={{ initial: page, site: process.env.NEXT_PUBLIC_SITE_URL || '' }} />;
 }
