@@ -6,6 +6,7 @@
   import LinkIcon from './LinkIcon.svelte';
   import Preview from './Preview.svelte';
   import CampaignUrl from './CampaignUrl.svelte';
+  import ProfileQr from './ProfileQr.svelte';
 
   let { initial, site, demo = false }: { initial: EditorState; site: string; demo?: boolean } = $props();
   let draft = $state<Draft>(untrack(() => structuredClone(initial.draft)));
@@ -38,7 +39,7 @@
     Design: 'M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 2 2 0 0 1 1.5-3.2h2a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5ZM7 11h.01M10 7h.01M15 7h.01M18 10h.01',
     Enhance: 'M12 2 14.4 8.6 21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2ZM19 14v6m-3-3h6',
   };
-  let shareUrl = $derived(site + '/u/' + initial.handle);
+  let shareUrl = $derived(new URL('/u/' + initial.handle, site || window.location.origin).href);
   const colors = [['background', 'Background'], ['text', 'Text'], ['button', 'Button'], ['buttonText', 'Button text']] as const;
   let status = $derived(pending || (dirty && !error) ? 'Saving…' : error && dirty ? 'Save failed' : publishedRevision === revision ? 'Published' : 'Unpublished changes');
   let preview = $derived(suggestion === 'cta' ? { ...draft, featured: activeBlocks.find(link => link.visible && hasDestination(link))?.id ?? null }
@@ -293,7 +294,7 @@
       <span class="status" aria-live="polite">{demo ? 'Demo' : status}</span>
       <button type="button" class="button secondary" onclick={copy} disabled={demo || publishedRevision === null || initial.suspended}>Copy link</button>
       {#if !demo && publishedRevision !== null && !initial.suspended}
-        <a class="button secondary" href={'/u/' + initial.handle + '/qr'} download>Download QR code</a>
+        <ProfileQr handle={initial.handle} url={shareUrl} />
       {/if}
       <button type="button" class="button primary" onclick={publish} disabled={demo || publishing || uploading || conflict || initial.suspended}>{publishing ? 'Publishing…' : 'Publish'}</button>
     </div>
