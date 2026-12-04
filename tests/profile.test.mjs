@@ -60,7 +60,7 @@ test('CSV preserves quotes and line breaks and neutralizes spreadsheet formulas'
   assert.equal(csvDocument([['a,b', 'a"b', 'first\nsecond']]), '"a,b","a""b","first\nsecond"\r\n');
   assert.equal(csvDocument([[' =1+1', '+2', '@SUM(1)', '＝3']]), '"\' =1+1","\'+2","\'@SUM(1)","\'＝3"\r\n');
 });
-import { applyPortfolioTemplate, contrast, draftSchema, handleSchema, isBlockActive, profileAppearance, profileSearchPreview, snapshot, starter, videoPlayerUrl } from '../lib/profile.ts';
+import { applyPortfolioTemplate, contrast, draftSchema, handleSchema, identityProfileUrl, isBlockActive, profileAppearance, profileIdentityUrls, profileSearchPreview, snapshot, starter, videoPlayerUrl } from '../lib/profile.ts';
 
 const featured = '00000000-0000-4000-8000-000000000001';
 const second = '00000000-0000-4000-8000-000000000002';
@@ -157,7 +157,23 @@ test('published search settings override defaults and keep the indexing preferen
   const published = snapshot(draft);
   assert.deepEqual(profileSearchPreview(published), { title: 'Selected work', description: 'My work' });
   assert.equal(published.noIndex, true);
-  assert.equal(profileSearchPreview(starter('Creator')).title, 'Creator | Portfolio Link');
+  assert.equal(profileSearchPreview(starter('Creator')).title, 'Creator | Foliolynk');
+});
+
+test('creator identity SEO connects explicit socials and recognized profile links', () => {
+  const draft = starter('Creator');
+  draft.socials = [{ label: 'LinkedIn', url: 'https://www.linkedin.com/in/creator-name?trk=profile' }];
+  draft.links = [
+    { id: crypto.randomUUID(), title: 'Instagram', url: 'https://instagram.com/creator.name/', visible: true },
+    { id: crypto.randomUUID(), title: 'Instagram post', url: 'https://instagram.com/p/abc123/', visible: true },
+    { id: crypto.randomUUID(), title: 'Website', url: 'https://example.com', visible: true },
+  ];
+  assert.deepEqual(profileIdentityUrls(draft), [
+    'https://www.linkedin.com/in/creator-name?trk=profile',
+    'https://instagram.com/creator.name/',
+  ]);
+  assert.equal(identityProfileUrl('https://youtube.com/@creator/videos'), 'https://youtube.com/@creator/videos');
+  assert.equal(identityProfileUrl('https://instagram.com/reel/abc123'), null);
 });
 
 test('scheduling includes the start and excludes the end without dropping future blocks at publish', () => {
@@ -302,4 +318,16 @@ test('publishing retains the banner, name font, gradient, and visible link icon'
   assert.match(profileAppearance(document).style['--profile-name-font'], /Instrument Serif/);
   assert.match(profileAppearance(document).style['--profile-fill'], /^linear-gradient/);
   assert.equal(draftSchema.safeParse({ ...draft, banner: 'https://example.com/banner.png' }).success, false);
+});
+
+test('custom gradients and social images survive publishing', () => {
+  const draft = starter('Gradient designer');
+  const image = '00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002.webp';
+  draft.design.gradient = 'custom';
+  draft.design.customGradient = { from: '#f0ddff', to: '#d2ffe9' };
+  draft.socials = [{ label: 'Instagram', url: 'https://www.instagram.com/example/', image }];
+  const published = snapshot(draft);
+  assert.equal(published.socials[0].image, image);
+  assert.deepEqual(published.design.customGradient, draft.design.customGradient);
+  assert.equal(profileAppearance(published).style['--profile-fill'], 'linear-gradient(155deg,#f0ddff,#d2ffe9)');
 });

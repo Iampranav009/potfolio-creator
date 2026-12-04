@@ -14,6 +14,6 @@ draft.featured = draft.links[0].id;
 const initial: EditorState = { handle: 'sam-rivera', draft, revision: 0, published_revision: null, plan: 'free', suspended: false };
 
 export default function Demo() {
-  return <main><nav className="app-nav"><Link className="brand" href="/">Portfolio Link</Link><Link className="button primary" href="/auth?mode=signup">Create your page</Link></nav>
+  return <main><nav className="app-nav"><Link className="brand" href="/">Foliolynk</Link><Link className="button primary" href="/auth?mode=signup">Create your page</Link></nav>
     <Screen screen="editor" data={{ initial, site: '', demo: true }} /></main>;
 }

@@ -3,7 +3,8 @@ import { z } from 'zod';
 export const handleSchema = z.string().min(3).max(32).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 export const linkUrl = z.url({ protocol: /^https?$/ }).max(2048);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
-const imagePath = z.string().regex(/^[a-f0-9-]{36}[/][a-f0-9-]{36}[.](png|jpg|webp)$/);
+export const storedImagePath = /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.(png|jpg|webp)$/;
+const imagePath = z.string().regex(storedImagePath);
 export const nameFonts = {
   modern: { label: 'Modern', family: '"Manrope", system-ui, sans-serif' },
   editorial: { label: 'Editorial', family: '"Instrument Serif", Georgia, serif' },
@@ -18,12 +19,21 @@ export const gradients = {
   lilac: { label: 'Lilac', from: '#f4eeff', to: '#d7cff8' },
   tide: { label: 'Tide', from: '#e9f6f5', to: '#b9dcca' },
   midnight: { label: 'Midnight', from: '#231f39', to: '#453662' },
+  sorbet: { label: 'Sorbet', from: '#ffd9e8', to: '#ffe9b7' },
+  daybreak: { label: 'Daybreak', from: '#d6e7ff', to: '#eee0ff' },
+  matcha: { label: 'Matcha', from: '#edf7bf', to: '#bfe6c6' },
+  ultraviolet: { label: 'Ultraviolet', from: '#301957', to: '#663a9d' },
 };
 export const linkIconIds = ['whatsapp', 'youtube', 'facebook', 'instagram', 'github', 'x', 'linkedin', 'portfolio'] as const;
 export const themes = {
   linen: { background: '#f7f0e6', text: '#30231d', button: '#eadacb', buttonText: '#30231d' },
   dusk: { background: '#282032', text: '#faf0ff', button: '#463851', buttonText: '#faf0ff' },
   mint: { background: '#e1eddf', text: '#20382b', button: '#c2dbc5', buttonText: '#20382b' },
+  orchid: { background: '#eee3ff', text: '#392061', button: '#d9c2ff', buttonText: '#392061' },
+  lemonade: { background: '#fff3bc', text: '#453613', button: '#ffe08a', buttonText: '#453613' },
+  lagoon: { background: '#d6f3f3', text: '#154046', button: '#a9e0e2', buttonText: '#154046' },
+  cherry: { background: '#531831', text: '#fff1f5', button: '#842a51', buttonText: '#fff1f5' },
+  ink: { background: '#191b21', text: '#f3f4ff', button: '#333744', buttonText: '#f3f4ff' },
 };
 export const availabilityLabels = { available: 'Available for work', limited: 'Limited availability', unavailable: 'Currently unavailable' } as const;
 
@@ -46,7 +56,7 @@ export const draftSchema = z.object({
   nameFont: z.enum(['modern', 'editorial', 'classic', 'mono']).optional(),
   header: z.enum(['compact', 'hero']),
   contentLayout: z.enum(['compact', 'wide', 'grid']).optional(),
-  socials: z.array(z.object({ label: z.string().max(30), url: z.string().max(2048) })).max(5),
+  socials: z.array(z.object({ label: z.string().max(30), url: z.string().max(2048), image: imagePath.optional() })).max(5),
   links: z.array(z.object({
     id: z.uuid(), title: z.string().max(80), url: z.string().max(2048), visible: z.boolean(),
     archived: z.boolean().optional(),
@@ -66,7 +76,8 @@ export const draftSchema = z.object({
   design: z.object({
     background: color, text: color, button: color, buttonText: color,
     shape: z.enum(['soft', 'pill', 'square']), font: z.enum(['sans', 'serif', 'mono']),
-    gradient: z.enum(['apricot', 'lilac', 'tide', 'midnight']).nullable().optional(),
+    gradient: z.enum([...(Object.keys(gradients) as (keyof typeof gradients)[]), 'custom']).nullable().optional(),
+    customGradient: z.object({ from: color, to: color }).optional(),
   }),
 }).superRefine((draft, context) => {
   if (new Set(draft.links.map(link => link.id)).size !== draft.links.length) {
@@ -78,7 +89,7 @@ export type Draft = z.infer<typeof draftSchema>;
 
 export function profileSearchPreview(profile: Draft) {
   return {
-    title: profile.searchTitle?.trim() || (profile.name.trim() || 'Your name') + ' | Portfolio Link',
+    title: profile.searchTitle?.trim() || (profile.name.trim() || 'Your name') + ' | Foliolynk',
     description: profile.searchDescription?.trim() || profile.bio.trim(),
   };
 }
@@ -115,6 +126,34 @@ export function starter(name = ''): Draft {
 
 export function hasDestination(block: Draft['links'][number]) {
   return !block.kind || block.kind === 'link' || block.kind === 'project' || block.kind === 'service' || block.kind === 'whatsapp' || block.kind === 'resume';
+}
+
+const identityHosts = new Set([
+  'behance.net', 'dribbble.com', 'facebook.com', 'github.com', 'instagram.com', 'linkedin.com',
+  'medium.com', 'pinterest.com', 'tiktok.com', 'threads.net', 'x.com', 'youtube.com',
+]);
+
+export function identityProfileUrl(value: string) {
+  const parsed = URL.parse(value);
+  if (!parsed || parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return null;
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  if (!identityHosts.has(host)) return null;
+  const parts = parsed.pathname.split('/').filter(Boolean);
+  if (!parts.length) return null;
+  if (host === 'linkedin.com' && !['in', 'company'].includes(parts[0])) return null;
+  if (host === 'instagram.com' && ['p', 'reel', 'stories', 'explore'].includes(parts[0])) return null;
+  if (host === 'github.com' && ['features', 'marketplace', 'orgs', 'settings', 'topics'].includes(parts[0])) return null;
+  if (host === 'youtube.com' && !(parts[0].startsWith('@') || ['channel', 'c', 'user'].includes(parts[0]))) return null;
+  if (host === 'x.com' && ['home', 'explore', 'search', 'settings', 'i'].includes(parts[0])) return null;
+  parsed.hash = '';
+  parsed.search = '';
+  return parsed.href;
+}
+
+export function profileIdentityUrls(profile: Draft) {
+  const explicit = profile.socials.map(social => linkUrl.safeParse(social.url).success ? social.url : null);
+  const recognized = profile.links.filter(link => isBlockActive(link)).map(link => identityProfileUrl(link.url));
+  return [...new Set([...explicit, ...recognized].filter((url): url is string => !!url))];
 }
 
 export function isBlockActive(block: Draft['links'][number], now = Date.now()) {
@@ -176,7 +215,7 @@ export function snapshot(input: Draft) {
   if (links.some(link => hasDestination(link) && link.kind !== 'whatsapp' && link.kind !== 'resume' && !linkUrl.safeParse(link.url).success)) {
     throw new Error('Give each visible link or project a valid HTTP or HTTPS address.');
   }
-  const socials = draft.socials.filter(social => social.label.trim() || social.url.trim());
+  const socials = draft.socials.filter(social => social.label.trim() || social.url.trim() || social.image);
   if (socials.some(social => !social.label.trim() || !linkUrl.safeParse(social.url).success)) {
     throw new Error('Give each social link a label and a valid HTTP or HTTPS address.');
   }
@@ -211,7 +250,7 @@ export function avatarUrl(path: string | null, handle?: string) {
 export const fonts = { sans: nameFonts.modern.family, serif: nameFonts.editorial.family, mono: nameFonts.modern.family };
 
 export function profileBackgrounds(design: Draft['design']) {
-  const gradient = design.gradient ? gradients[design.gradient] : null;
+  const gradient = design.gradient === 'custom' ? design.customGradient : design.gradient ? gradients[design.gradient] : null;
   return gradient ? [gradient.from, gradient.to] : [design.background];
 }
 

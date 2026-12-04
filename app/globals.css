@@ -138,19 +138,18 @@ input[type=color]{height:2.5rem;padding:.25rem;cursor:pointer}
 .editor-grid{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);align-items:start;gap:1rem}
 .edit-pane,.preview-pane{background:var(--paper);border:1px solid var(--line);border-radius:1.25rem;min-width:0}
 .edit-pane{padding:clamp(.75rem,2vw,1.5rem)}
-.preview-pane{display:grid;align-content:start;justify-items:center;gap:.85rem;padding:1rem;background:#eeedf5}
-.preview-stage{width:100%;display:grid;place-items:center;min-width:0;padding:.5rem .4rem 1.2rem}
-.preview-device{position:relative;width:min(100%,23rem);padding:7px;border:1px solid #807a8e;border-radius:2.75rem;background:linear-gradient(115deg,#595266,#17151e 18%,#221e2a 83%,#686072);box-shadow:0 1px 0 #fff inset,0 24px 37px #2b23412b,0 5px 10px #28223733}
+.preview-pane{display:grid;align-content:start;justify-items:center;gap:.75rem;padding:clamp(.55rem,1.5vw,1rem);background:#eeedf5}
+.preview-stage{width:100%;display:grid;place-items:center;min-width:0;padding:.3rem 0 .75rem}
+.preview-device{position:relative;width:min(100%,27rem);padding:5px;border:1px solid #807a8e;border-radius:2.35rem;background:linear-gradient(115deg,#595266,#17151e 18%,#221e2a 83%,#686072);box-shadow:0 1px 0 #fff inset,0 24px 37px #2b23412b,0 5px 10px #28223733}
 .preview-device::before,.preview-device::after{content:"";position:absolute;width:3px;background:#5b5369;border-radius:2px}
 .preview-device::before{left:-3px;top:5.6rem;height:2.9rem}
 .preview-device::after{right:-3px;top:6.25rem;height:2.2rem}
-.device-screen{height:clamp(28rem,65svh,40rem);display:flex;flex-direction:column;overflow:hidden;border-radius:2.25rem;background:#14121b;color:#fff}
+.device-screen{height:clamp(32rem,74svh,49rem);display:flex;flex-direction:column;overflow:hidden;border-radius:2rem;background:#14121b;color:#fff}
 .device-status{position:relative;display:flex;align-items:center;justify-content:space-between;flex:none;height:2.1rem;padding:0 1.1rem;font-size:.65rem;font-weight:800}
 .device-status i{position:absolute;left:50%;translate:-50% 0;width:4rem;height:1.1rem;border:1px solid #2f2b38;border-radius:2rem;background:#050407}
 .device-scroll{min-height:0;flex:1;overflow:auto;scrollbar-width:none}
 .device-scroll:focus-visible{outline-offset:-3px}
-.device-scroll .profile{min-height:100%;padding-top:2.15rem}
-.device-scroll .profile-banner{margin-top:-2.15rem}
+.device-scroll .profile{min-height:100%}
 .device-home{height:1.1rem;flex:none;display:grid;place-items:center}
 .device-home::after{content:"";width:31%;height:3px;border-radius:1rem;background:#f7f5ff}
 .preview-label,.share-address{font-size:.85rem;font-weight:700;overflow-wrap:anywhere}
@@ -243,6 +242,9 @@ input[type=color]{height:2.5rem;padding:.25rem;cursor:pointer}
   .preview-apply{display:inline-flex}
   .editor-grid:not(.preview-mode) .preview-pane,.editor-grid.preview-mode .edit-pane{display:none}
   .preview-pane{position:static}
+  .editor-shell:has(.preview-mode):not(.studio-main .editor-shell){padding-inline:.4rem}
+  .preview-mode .preview-pane{padding:.5rem .28rem .7rem}
+  .preview-mode .device-screen{height:clamp(30rem,78svh,49rem)}
   .editor-shell .tab{gap:.22rem;font-size:.75rem}
   .editor-shell .tab svg{width:.8rem;height:.8rem}
   .ops-filters{grid-template-columns:1fr 1fr}
@@ -269,7 +271,7 @@ input[type=color]{height:2.5rem;padding:.25rem;cursor:pointer}
 .studio-main .studio-bar .editor-handle{margin-top:.1rem;overflow-wrap:anywhere}
 .studio-main .editor-grid{margin:clamp(.65rem,1.55cqw,1.4rem);gap:clamp(.65rem,1.55cqw,1.4rem);min-width:0}
 .studio-main .editor-shell>.banner,.studio-main .mode-switch{margin:.65rem clamp(.65rem,1.55cqw,1.4rem) 0}
-.studio-main .device-screen{height:clamp(18rem,calc(100dvh - 13rem),40rem)}
+.studio-main .device-screen{height:clamp(30rem,calc(100dvh - 10rem),49rem)}
 @media(min-width:761px) and (min-height:480px){
   .studio-layout:has(.editor-shell){height:100dvh;min-height:0}
   .studio-main:has(.editor-shell){min-height:0;height:100%}
@@ -285,6 +287,8 @@ input[type=color]{height:2.5rem;padding:.25rem;cursor:pointer}
   .studio-layout:has(.studio-sidebar:not([hidden])) .studio-nav-toggle{left:1rem}
   .studio-sidebar{position:absolute;z-index:3;inset:4.35rem auto auto 0;width:min(16rem,85vw);min-height:17rem;border-bottom:1px solid var(--line);border-radius:0 0 .9rem 0;box-shadow:0 12px 30px #201f2924}
   .studio-main .studio-bar{padding-right:.65rem}
+  .studio-main .editor-grid.preview-mode{margin-inline:.4rem}
+  .studio-main .preview-mode .device-screen{height:clamp(30rem,78svh,49rem)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}.public-link-row:hover{transform:none}}
 .profile .profile-section-heading { margin: 1rem 0 0.25rem; font-size: 1.125rem; text-align: left; }
@@ -304,9 +308,37 @@ input[type=color]{height:2.5rem;padding:.25rem;cursor:pointer}
   .profile[data-content-layout="grid"] .profile-links > .featured { grid-column: 1 / -1; }
   .profile[data-content-layout="grid"] .profile-link-title { white-space: normal; overflow-wrap: anywhere; }
 }
-.profile-content-block img, .profile-thumbnail { display: block; max-width: 100%; height: auto; border-radius: var(--profile-radius); }
-.profile-thumbnail { max-height: 9rem; margin-bottom: .5rem; }
+.profile-content-block img, .profile-thumbnail { display: block; max-width: 100%; height: auto; border-radius: .4rem; }
+.profile-thumbnail { max-height: 9rem; object-fit: contain; object-position: left center; margin-bottom: .5rem; }
+.profile-socials > :is(a,span) { display: inline-flex; align-items: center; gap: .35rem; }
+.profile-social-image { display: block; width: 1.75rem; height: 1.75rem; object-fit: contain; border-radius: .2rem; }
 .block-drag-handle { cursor: grab; padding-inline: .35rem; user-select: none; }
 .block-drag-handle:active { cursor: grabbing; }
 .link-card.block-drop-target { outline: 2px solid var(--strong); outline-offset: 2px; }
 .profile-project-description { display: block; margin-top: 0.35rem; font-weight: normal; white-space: normal; overflow-wrap: anywhere; }
+.marketing-section{padding:clamp(2.5rem,7vw,6rem) 0;border-top:1px solid var(--line);scroll-margin-top:1rem}
+.marketing-section h2{font-family:var(--serif);font-size:clamp(2.2rem,5vw,4.4rem);font-weight:400;line-height:1.04;letter-spacing:-.045em;margin-bottom:1rem}
+.marketing-section>p,.marketing-card p,.marketing-faq p{color:var(--muted)}
+.marketing-services{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1.25rem}
+.marketing-services>div{max-width:42rem}
+.marketing-services p{color:var(--muted)}
+.marketing-grid,.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;margin-top:1.4rem}
+.marketing-card{display:grid;align-content:start;gap:.75rem;padding:clamp(1rem,3vw,2rem);border:1px solid var(--line);border-radius:1.2rem;background:var(--paper);min-width:0}
+.marketing-card>svg{color:#51704c}
+.marketing-card h3{font-size:1.2rem}
+.plan-card.pro{background:#e6eddf;border-color:#b8c9b2}
+.plan-card ul{padding-left:1.15rem;margin:0 0 .5rem;display:grid;gap:.35rem}
+.plan-card .button{justify-self:start}
+.plan-card form{width:auto}
+.marketing-faq details{border-bottom:1px solid var(--line);padding:.85rem 0}
+.marketing-faq details p{margin:.6rem 0 0}
+.marketing-footer{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;border-top:1px solid var(--line);padding:1.5rem 0 2rem;width:100%}
+.marketing-footer nav{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem}
+.info-page .marketing-footer{margin-top:1.5rem}
+.info-page .marketing-footer .brand{margin:0}
+@media(max-width:520px){.landing-nav{flex-wrap:wrap;padding:.85rem 0;min-height:0}.landing-nav nav{flex-wrap:wrap}.landing-copy h1{font-size:clamp(3.5rem,13vw,5rem)}}
+
+.editor-shell .theme-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
+.editor-shell .gradient-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.5rem),1fr));gap:.5rem}
+.editor-shell .gradient-options button{flex-direction:column;min-height:3.75rem;padding:.45rem .55rem}
+.editor-shell .gradient-swatch{display:block;width:100%;height:1.1rem;border-radius:.3rem}

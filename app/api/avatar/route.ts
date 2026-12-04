@@ -1,17 +1,18 @@
 import { publishedProfile } from '@/lib/data';
-import { blockUsesImage, handleSchema, isBlockActive } from '@/lib/profile';
+import { blockUsesImage, handleSchema, isBlockActive, storedImagePath } from '@/lib/profile';
 import { database, identity } from '@/lib/supabase/server';
 
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const path = query.get('path');
-  if (!path || !/^[a-f0-9-]{36}[/][a-f0-9-]{36}[.](png|jpg|webp)$/.test(path)) return new Response(null, { status: 404 });
+  if (!path || !storedImagePath.test(path)) return new Response(null, { status: 404 });
   const handle = handleSchema.safeParse(query.get('handle'));
   if (handle.success) {
     const profile = await publishedProfile(handle.data);
     if (!profile) return new Response(null, { status: 404 });
     const usedByBlock = profile.links.some(block => block.image === path && blockUsesImage(block) && isBlockActive(block));
-    if (profile.avatar !== path && profile.banner !== path && profile.shareImage !== path && !usedByBlock) return new Response(null, { status: 404 });
+    const usedBySocial = profile.socials.some(social => social.image === path);
+    if (profile.avatar !== path && profile.banner !== path && profile.shareImage !== path && !usedByBlock && !usedBySocial) return new Response(null, { status: 404 });
   } else {
     const owner = await identity();
     if (!owner || !path.startsWith(owner + '/')) return new Response(null, { status: 404 });

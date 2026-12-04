@@ -26,7 +26,7 @@
   {#if draft.availability}<span class="profile-availability">{availabilityLabels[draft.availability]}</span>{/if}
   {#if draft.bio}<p>{draft.bio}</p>{/if}
   {#if draft.socials.some(social => social.label)}
-    <div class="profile-socials">{#each draft.socials as social}{#if social.label}<span>{social.label}</span>{/if}{/each}</div>
+    <div class="profile-socials">{#each draft.socials as social}{#if social.label}<span>{#if social.image}<img class="profile-social-image" src={avatarUrl(social.image)} alt="" />{/if}{social.label}</span>{/if}{/each}</div>
   {/if}
   <div class="profile-links">
     {#each visible as link (link.id)}
@@ -52,8 +52,10 @@
       {/if}
     {/each}
   </div>
+  {#if draft.enquiriesEnabled}<p><span class="profile-link">Send an enquiry</span></p>{/if}
+  {#if draft.subscribersEnabled}<p><span class="profile-link">Sign up for email updates</span></p>{/if}
   <footer class="public-profile-footer">
-    <nav aria-label="Preview profile information"><span>Cookie preferences</span><span>Report page</span><span>Privacy</span>{#if !hideBranding}<span>Explore</span>{/if}<span>About this account</span>{#if !hideBranding}<span>More from Portfolio</span>{/if}</nav>
+    <nav aria-label="Preview profile information"><span>Cookie preferences</span><span>Report page</span><span>Privacy</span>{#if !hideBranding}<span>Explore</span>{/if}<span>About this account</span>{#if !hideBranding}<span>More from Foliolynk</span>{/if}</nav>
     {#if !hideBranding}<p class="agency-credit"><span>Developed by</span><a class="agency-brand" href="https://sarvana-nine.vercel.app/" target="_blank" rel="noopener noreferrer" aria-label="Developed by Sarvana — visit Sarvana">
       <img src="https://sarvana-nine.vercel.app/Sarvana_Brand_Assets/01_Wordmark/sarvana-wordmark-white.svg" alt="Sarvana" />
     </a></p>{/if}

@@ -2,6 +2,7 @@ import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { checked, creator, problem, sameOrigin, selectStudioProfile, studioProfiles } from '@/lib/data';
 import { draftSchema, handleSchema, snapshot, starter } from '@/lib/profile';
+import { imageFormat, imageUploadLimit } from '@/lib/profile-image';
 import { cashfreeConfig } from '@/lib/billing';
 import { database, identity } from '@/lib/supabase/server';
 
@@ -39,15 +40,12 @@ export async function POST(request: Request, { params }: Context) {
   if (action === 'avatar') {
     const form = await request.formData().catch(() => null);
     const file = form?.get('avatar');
-    if (!(file instanceof File) || file.size === 0 || file.size > 2097152) return problem('Choose an image up to 2 MB.', 400);
-    const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-    const prefix = Buffer.from(bytes).toString('hex');
-    const ext = file.type === 'image/png' && prefix.startsWith('89504e470d0a1a0a') ? 'png'
-      : file.type === 'image/jpeg' && prefix.startsWith('ffd8ff') ? 'jpg'
-      : file.type === 'image/webp' && prefix.startsWith('52494646') && prefix.slice(16) === '57454250' ? 'webp' : null;
-    if (!ext) return problem('Choose a PNG, JPEG, or WebP image.', 400);
-    const path = owner + '/' + crypto.randomUUID() + '.' + ext;
-    const result = await db.storage.from('portfolio-avatars').upload(path, file);
+    if (!(file instanceof File) || file.size === 0) return problem('Choose an image to upload.', 400);
+    if (file.size > imageUploadLimit) return problem('The image is too large. Try a smaller file.', 413);
+    const format = imageFormat(new Uint8Array(await file.slice(0, 12).arrayBuffer()));
+    if (!format) return problem('Choose a PNG, JPEG, or WebP image.', 400);
+    const path = owner + '/' + crypto.randomUUID() + '.' + format.extension;
+    const result = await db.storage.from('portfolio-avatars').upload(path, await file.arrayBuffer(), { contentType: format.contentType });
     if (result.error) return problem('Could not upload image. Try again.', 502);
     return Response.json({ path });
   }
@@ -76,6 +74,7 @@ export async function POST(request: Request, { params }: Context) {
     if (draft.avatar && !draft.avatar.startsWith(owner + '/')) return problem('Invalid avatar.', 400);
     if (draft.banner && !draft.banner.startsWith(owner + '/')) return problem('Invalid banner.', 400);
     if (draft.shareImage && !draft.shareImage.startsWith(owner + '/')) return problem('Invalid sharing image.', 400);
+    if (draft.socials.some(social => social.image && !social.image.startsWith(owner + '/'))) return problem('Invalid social link image.', 400);
     if (draft.links.some(block => block.image && !block.image.startsWith(owner + '/'))) return problem('Invalid block image.', 400);
     if (draft.links.some(block => block.resumeFile && !block.resumeFile.startsWith(owner + '/'))) return problem('Invalid résumé file.', 400);
     const result = checked(await db.from('profiles').update({ draft, revision: revision + 1 })

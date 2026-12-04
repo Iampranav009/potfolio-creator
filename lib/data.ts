@@ -53,6 +53,11 @@ export const publishedProfile = cache(async (handle: string) => {
   return row ? draftSchema.parse(row.document) : null;
 });
 
+export async function publishedProfilesForSitemap() {
+  return readAll((start, end) => publicDatabase().from('published_profiles')
+    .select('handle,published_at,document').order('handle').range(start, end));
+}
+
 export function creatorPublication(handle: string, revision: number) {
   return unstable_cache(async () => {
     const row = checked(await database().from('published_profiles').select('document')
@@ -152,6 +157,16 @@ export function problem(message: string, status: number) {
 
 export function sameOrigin(request: Request) {
   const origin = request.headers.get('origin');
-  const site = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin;
-  return origin === new URL(site).origin;
+  if (!origin) return false;
+  const destination = new URL(request.url);
+  const configuredOrigin = URL.parse(process.env.NEXT_PUBLIC_SITE_URL || '')?.origin;
+  if (origin === destination.origin || origin === configuredOrigin) return true;
+
+  // The platform may rewrite the URL before handing the request to Next.js.
+  // For aliases, require the browser to confirm this is a same-origin request.
+  const browserOrigin = URL.parse(origin);
+  return request.headers.get('sec-fetch-site') === 'same-origin'
+    && !!browserOrigin
+    && browserOrigin.origin === origin
+    && browserOrigin.host === request.headers.get('host');
 }

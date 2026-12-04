@@ -3,6 +3,8 @@
   import { onDestroy, untrack } from 'svelte';
   import { applyPortfolioTemplate, availabilityLabels, contrast, hasDestination, gradients, linkIconIds, nameFonts, portfolioTemplates, profileBackgrounds, profileNameFont, profileSearchPreview, themes, type Draft, type EditorState } from '../lib/profile';
   import { linkIcon } from '../lib/link-icons';
+  import { imageAccept } from '../lib/profile-image';
+  import { prepareProfileImage } from './prepareProfileImage';
   import LinkIcon from './LinkIcon.svelte';
   import Preview from './Preview.svelte';
   import CampaignUrl from './CampaignUrl.svelte';
@@ -55,6 +57,22 @@
   function readable(...backgrounds: string[]) {
     const score = (color: string) => Math.min(...backgrounds.map(background => contrast(background, color)));
     return score('#111111') >= score('#ffffff') ? '#111111' : '#ffffff';
+  }
+
+  function setBackground(gradient: Draft['design']['gradient']) {
+    draft.design.gradient = gradient;
+    if (gradient === 'custom') {
+      draft.design.customGradient ??= { from: draft.design.background, to: '#d7cff8' };
+    }
+    updateBackgroundText();
+  }
+
+  function updateBackgroundText() {
+    const backgrounds = profileBackgrounds(draft.design);
+    if (backgrounds.some(background => contrast(background, draft.design.text) < 4.5)) {
+      draft.design.text = readable(...backgrounds);
+    }
+    changed();
   }
 
   async function call(action: string, body: unknown) {
@@ -248,7 +266,7 @@
     changed();
   }
 
-  async function upload(event: Event, field: 'avatar' | 'banner' | 'shareImage' | Draft['links'][number], isResume = false) {
+  async function upload(event: Event, field: 'avatar' | 'banner' | 'shareImage' | Draft['links'][number] | Draft['socials'][number], isResume = false) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
@@ -258,20 +276,18 @@
       if (isResume && (file.type !== 'application/pdf' || !file.size || file.size > 2097152)) {
         throw new Error('Choose a PDF up to 2 MB.');
       }
-      if (!isResume && (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || !file.size || file.size > 2097152)) {
-        throw new Error('Choose a PNG, JPEG, or WebP image up to 2 MB.');
-      }
+      const payload = isResume ? file : await prepareProfileImage(file);
       if (demo) {
         if (demoBanner) URL.revokeObjectURL(demoBanner);
-        demoBanner = URL.createObjectURL(file);
+        demoBanner = URL.createObjectURL(payload);
         return;
       }
       const form = new FormData();
       const action = isResume ? 'resume' : 'avatar';
-      form.set(action, file);
+      form.set(action, payload);
       const { path } = await call(action, form);
       if (typeof field === 'string') draft[field] = path;
-      else if (isResume) field.resumeFile = path;
+      else if (isResume) (field as Draft['links'][number]).resumeFile = path;
       else field.image = path;
       changed();
     } catch (reason) { error = (reason as Error).message; }
@@ -362,7 +378,7 @@
                 {#if link.kind === 'service'}<label>Price label<input bind:value={link.priceLabel} oninput={changed} maxlength="50" placeholder="From ₹5,000" /></label>{/if}
                 {#if link.kind === 'video'}<label>YouTube or Vimeo URL<input type="url" bind:value={link.url} oninput={changed} placeholder="https://" maxlength="2048" /></label>{/if}
                 {#if hasDestination(link) || link.kind === 'image'}
-                  <label>{link.kind === 'image' ? 'Upload image' : 'Thumbnail'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={demo || uploading} onchange={(event) => upload(event, link)} /></label>
+                  <label>{link.kind === 'image' ? 'Upload image' : 'Thumbnail'}<input type="file" accept={imageAccept} disabled={demo || uploading} onchange={(event) => upload(event, link)} /></label>
                   {#if demo}<p class="field-note">Sign in to upload images.</p>{/if}
                   {#if link.image}
                     <label>Image alt text<input bind:value={link.imageAlt} oninput={changed} maxlength="160" /></label>
@@ -465,10 +481,11 @@
               <label>Bio<textarea maxlength="300" rows="3" bind:value={draft.bio} oninput={changed}></textarea></label>
               <details>
                 <summary>Search and sharing</summary>
-                <label>Search title<input maxlength="70" bind:value={draft.searchTitle} oninput={changed} /></label>
-                <label>Search description<textarea maxlength="160" rows="3" bind:value={draft.searchDescription} oninput={changed}></textarea></label>
+                <p class="field-note">Help people find you: use the public name people search for, add your role or specialty, and write a specific description. Add your LinkedIn, Instagram, GitHub, YouTube, and other public accounts using the same name—Foliolynk connects them to your profile for search engines.</p>
+                <label>Search title<input maxlength="70" placeholder="Your name — role or specialty" bind:value={draft.searchTitle} oninput={changed} /></label>
+                <label>Search description<textarea maxlength="160" rows="3" placeholder="Who you are, what you do, and who you help" bind:value={draft.searchDescription} oninput={changed}></textarea></label>
                 <label><input type="checkbox" bind:checked={draft.noIndex} onchange={changed} /> Ask search engines to exclude my page</label>
-                <p class="field-note">Anyone with the link can still open your published page.</p>
+                <p class="field-note">Anyone with the link can still open your published page. Search engines decide when and where an eligible page appears.</p>
                 <div class="link-card"><strong>{search.title}</strong>{#if search.description}<p>{search.description}</p>{/if}</div>
               </details>
               <label><input type="checkbox" bind:checked={draft.enquiriesEnabled} onchange={changed} /> Accept enquiries on my published profile</label>
@@ -478,12 +495,12 @@
                 <label><input type="checkbox" bind:checked={draft.enquiryAskBudget} onchange={changed} /> Ask for a project budget</label>
                 <label><input type="checkbox" bind:checked={draft.enquiryAskService} onchange={changed} /> Ask which service the visitor needs</label>
               {/if}
-              <label>Avatar<input type="file" accept="image/png,image/jpeg,image/webp" onchange={(event) => upload(event, 'avatar')} disabled={demo || uploading} /></label>
+              <label>Avatar<input type="file" accept={imageAccept} onchange={(event) => upload(event, 'avatar')} disabled={demo || uploading} /></label>
               {#if draft.avatar}<button type="button" class="button small" onclick={() => { draft.avatar = null; changed(); }}>Remove avatar</button>{/if}
-              <label>Profile banner <span class="field-note">PNG, JPEG, or WebP · Up to 2 MB</span><input type="file" accept="image/png,image/jpeg,image/webp" onchange={(event) => upload(event, 'banner')} disabled={uploading} /></label>
-              <label>Social sharing image <span class="field-note">PNG, JPEG, or WebP · Up to 2 MB</span><input type="file" accept="image/png,image/jpeg,image/webp" onchange={(event) => upload(event, 'shareImage')} disabled={demo || uploading} /></label>
+              <label>Profile banner <span class="field-note">PNG, JPEG, WebP, AVIF, or GIF · Large images resize automatically</span><input type="file" accept={imageAccept} onchange={(event) => upload(event, 'banner')} disabled={uploading} /></label>
+              <label>Social sharing image <span class="field-note">PNG, JPEG, WebP, AVIF, or GIF · Large images resize automatically</span><input type="file" accept={imageAccept} onchange={(event) => upload(event, 'shareImage')} disabled={demo || uploading} /></label>
               {#if draft.shareImage}
-                <img class="profile-thumbnail" src={'/api/avatar?path=' + encodeURIComponent(draft.shareImage)} alt="Social sharing image" />
+                <img class="profile-thumbnail" src={'/api/avatar?path=' + encodeURIComponent(draft.shareImage)} alt="Social sharing preview" />
                 <button type="button" class="button small" onclick={() => { draft.shareImage = null; changed(); }} disabled={uploading}>Remove sharing image</button>
               {/if}
               {#if draft.banner || demoBanner}<button type="button" class="button small" onclick={removeBanner} disabled={uploading}>Remove banner</button>{/if}
@@ -494,6 +511,8 @@
               <div class="link-card">
                 <label>Label<input bind:value={social.label} oninput={changed} maxlength="30" placeholder="Instagram" /></label>
                 <label>URL<input bind:value={social.url} oninput={changed} maxlength="2048" type="url" placeholder="https://" /></label>
+                <label>Social link image (optional)<input type="file" accept={imageAccept} disabled={demo || uploading} onchange={(event) => upload(event, social)} /></label>
+                {#if social.image}<button type="button" class="button small" onclick={() => { delete social.image; changed(); }}>Remove social image</button>{/if}
                 <button type="button" class="button small danger" onclick={() => { draft.socials.splice(index, 1); changed(); }}>Remove social</button>
               </div>
             {/each}
@@ -519,6 +538,7 @@
                 {/each}
               </div>
             </div>
+            <h3>Theme palettes</h3>
             <div class="theme-grid">
               {#each Object.entries(themes) as [name, theme]}
                 <button type="button" class="theme" aria-pressed={!draft.design.gradient && draft.design.background === theme.background && draft.design.button === theme.button}
@@ -528,16 +548,23 @@
               {/each}
             </div>
             <div class="link-card">
-              <span class="label" id="gradient-label">Background finish</span>
+              <span class="label" id="gradient-label">Background gradient</span>
               <div class="gradient-options" role="group" aria-labelledby="gradient-label">
-                <button type="button" class="font-option" aria-pressed={!draft.design.gradient} onclick={() => { draft.design.gradient = null; changed(); }}>Solid</button>
+                <button type="button" class="font-option" aria-pressed={!draft.design.gradient} onclick={() => setBackground(null)}>Solid</button>
                 {#each Object.entries(gradients) as [id, gradient]}
                   <button type="button" class="font-option" aria-pressed={draft.design.gradient === id}
-                    onclick={() => { draft.design.gradient = id as NonNullable<Draft['design']['gradient']>; draft.design.text = readable(gradient.from, gradient.to); changed(); }}>
+                    onclick={() => setBackground(id as keyof typeof gradients)}>
                     <span class="gradient-swatch" style:background={'linear-gradient(135deg,' + gradient.from + ',' + gradient.to + ')'}></span>{gradient.label}
                   </button>
                 {/each}
+                <button type="button" class="font-option" aria-pressed={draft.design.gradient === 'custom'} onclick={() => setBackground('custom')}>Custom gradient</button>
               </div>
+              {#if draft.design.gradient === 'custom' && draft.design.customGradient}
+                <div class="color-grid">
+                  <label>Gradient start<input type="color" bind:value={draft.design.customGradient.from} oninput={updateBackgroundText} /></label>
+                  <label>Gradient end<input type="color" bind:value={draft.design.customGradient.to} oninput={updateBackgroundText} /></label>
+                </div>
+              {/if}
               <div class="color-grid">
                 {#each colors as [key, label]}{#if key !== 'background' || !draft.design.gradient}<label>{label}<input type="color" bind:value={draft.design[key]} oninput={changed} /></label>{/if}{/each}
               </div>
