@@ -331,3 +331,14 @@ test('custom gradients and social images survive publishing', () => {
   assert.deepEqual(published.design.customGradient, draft.design.customGradient);
   assert.equal(profileAppearance(published).style['--profile-fill'], 'linear-gradient(155deg,#f0ddff,#d2ffe9)');
 });
+
+test('published contact form retains choices and required fields', () => {
+  const draft = { ...starter('Studio'), enquiriesEnabled: true, enquiryRequirePhone: true,
+    enquiryOptionalName: true, enquiryOptionalEmail: false, enquiryAskService: true, enquiryOptions: ['Design', 'Consulting'] };
+  const published = snapshot(draft);
+  assert.deepEqual(published.enquiryOptions, draft.enquiryOptions);
+  assert.equal(published.enquiryRequirePhone, true);
+  assert.equal(published.enquiryOptionalName, true);
+  assert.equal(snapshot({ ...draft, enquiriesEnabled: false }).enquiriesEnabled, false);
+  assert.equal(draftSchema.safeParse({ ...draft, enquiryOptions: [' '] }).success, false);
+});

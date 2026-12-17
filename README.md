@@ -30,3 +30,7 @@ Optional enquiry alerts require a server-side `RESEND_API_KEY` and `PORTFOLIO_EN
 Use a dedicated test creator. Sign up, claim a handle, add a visible link, and publish. Reload Studio after reopening the browser and verify that the session persists. Save a draft edit and confirm that the public page only changes after publishing again.
 
 Run `node tests/smoke.mjs <site> <published-test-handle> <link-uuid> <link-destination>`. Copy the link UUID from the public link's `?link=` query parameter. The script sends the opt-out cookie and checks public rendering and routing. To verify that opt-out is honored in storage, record the Insights totals before and after running it on the dedicated profile. Then enable analytics in a browser, visit the page, follow the link, and confirm the view and click totals increase.
+
+## Portfolio enquiries
+
+Apply supabase/migrations/20261217090000_inline_inquiry.sql before deployment. Enable the contact form under Studio → Header and publish. Open Studio → Enquiries and select **Download all enquiries (.csv)** to export all submissions for the selected portfolio, including other pages and statuses.

@@ -488,13 +488,7 @@
                 <p class="field-note">Anyone with the link can still open your published page. Search engines decide when and where an eligible page appears.</p>
                 <div class="link-card"><strong>{search.title}</strong>{#if search.description}<p>{search.description}</p>{/if}</div>
               </details>
-              <label><input type="checkbox" bind:checked={draft.enquiriesEnabled} onchange={changed} /> Accept enquiries on my published profile</label>
               <label><input type="checkbox" bind:checked={draft.subscribersEnabled} onchange={changed} /> Let visitors sign up for email updates</label>
-              {#if draft.enquiriesEnabled}
-                <label><input type="checkbox" bind:checked={draft.enquiryEmailEnabled} onchange={changed} /> Email me when I receive an enquiry</label>
-                <label><input type="checkbox" bind:checked={draft.enquiryAskBudget} onchange={changed} /> Ask for a project budget</label>
-                <label><input type="checkbox" bind:checked={draft.enquiryAskService} onchange={changed} /> Ask which service the visitor needs</label>
-              {/if}
               <label>Avatar<input type="file" accept={imageAccept} onchange={(event) => upload(event, 'avatar')} disabled={demo || uploading} /></label>
               {#if draft.avatar}<button type="button" class="button small" onclick={() => { draft.avatar = null; changed(); }}>Remove avatar</button>{/if}
               <label>Profile banner <span class="field-note">PNG, JPEG, WebP, AVIF, or GIF · Large images resize automatically</span><input type="file" accept={imageAccept} onchange={(event) => upload(event, 'banner')} disabled={uploading} /></label>
@@ -516,6 +510,29 @@
                 <button type="button" class="button small danger" onclick={() => { draft.socials.splice(index, 1); changed(); }}>Remove social</button>
               </div>
             {/each}
+            <div class="section-head"><div><h2>Contact form</h2><p>Publish changes to show or hide the form below your links.</p></div></div>
+            <div class="link-card">
+              <label><input type="checkbox" bind:checked={draft.enquiriesEnabled} onchange={changed} /> Show contact form on my public profile</label>
+              {#if draft.enquiriesEnabled}
+                <strong>Required contact fields</strong>
+                <label><input type="checkbox" checked={!draft.enquiryOptionalName} onchange={(e) => { draft.enquiryOptionalName = !e.currentTarget.checked; changed(); }} /> Name</label>
+                <label><input type="checkbox" checked={!draft.enquiryOptionalEmail} onchange={(e) => { draft.enquiryOptionalEmail = !e.currentTarget.checked; changed(); }} /> Email</label>
+                <label><input type="checkbox" bind:checked={draft.enquiryRequirePhone} onchange={changed} /> Phone number</label>
+                <label><input type="checkbox" bind:checked={draft.enquiryEmailEnabled} onchange={changed} /> Email me when I receive an enquiry</label>
+                <label><input type="checkbox" bind:checked={draft.enquiryAskBudget} onchange={changed} /> Ask for a project budget</label>
+                <label><input type="checkbox" bind:checked={draft.enquiryAskService} onchange={changed} /> Ask which service the visitor needs</label>
+                {#if draft.enquiryAskService}
+                  <label>Service dropdown options
+                    <span class="field-note">One per line, up to 30. Leave blank for a text field.</span>
+                    <textarea rows="4" placeholder={'Consultation\nWeb design'} value={(draft.enquiryOptions ?? []).join('\n')}
+                      onchange={(e) => {
+                        draft.enquiryOptions = [...new Set(e.currentTarget.value.split('\n').map(s => s.trim()).filter(Boolean))];
+                        changed();
+                      }}></textarea>
+                  </label>
+                {/if}
+              {/if}
+            </div>
           </Tabs.Content>
 
           <Tabs.Content class="tab-content" value="Design">

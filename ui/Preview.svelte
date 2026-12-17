@@ -52,7 +52,18 @@
       {/if}
     {/each}
   </div>
-  {#if draft.enquiriesEnabled}<p><span class="profile-link">Send an enquiry</span></p>{/if}
+  {#if draft.enquiriesEnabled}<div class="inquiry">
+    <strong>Send an enquiry</strong>
+    <label>Name{draft.enquiryOptionalName ? '' : ' *'}<input disabled /></label>
+    <label>Email{draft.enquiryOptionalEmail ? '' : ' *'}<input disabled /></label>
+    <label>Phone number{draft.enquiryRequirePhone ? ' *' : ''}<input disabled /></label>
+    {#if draft.enquiryAskService}<label>Service needed
+      {#if draft.enquiryOptions?.length}<select disabled><option>Choose a service</option>{#each draft.enquiryOptions as option}<option>{option}</option>{/each}</select>
+      {:else}<input disabled />{/if}</label>{/if}
+    {#if draft.enquiryAskBudget}<label>Project budget<input disabled /></label>{/if}
+    <label>Message *<textarea disabled rows="3"></textarea></label>
+    <span class="profile-link">Submit enquiry</span>
+  </div>{/if}
   {#if draft.subscribersEnabled}<p><span class="profile-link">Sign up for email updates</span></p>{/if}
   <footer class="public-profile-footer">
     <nav aria-label="Preview profile information"><span>Cookie preferences</span><span>Report page</span><span>Privacy</span>{#if !hideBranding}<span>Explore</span>{/if}<span>About this account</span>{#if !hideBranding}<span>More from Foliolynk</span>{/if}</nav>

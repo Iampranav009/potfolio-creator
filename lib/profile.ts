@@ -40,6 +40,10 @@ export const availabilityLabels = { available: 'Available for work', limited: 'L
 export const draftSchema = z.object({
   name: z.string().max(60),
   bio: z.string().max(300),
+  enquiryOptionalName: z.boolean().optional(),
+  enquiryOptionalEmail: z.boolean().optional(),
+  enquiryRequirePhone: z.boolean().optional(),
+  enquiryOptions: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
   enquiriesEnabled: z.boolean().optional(),
   subscribersEnabled: z.boolean().optional(),
   enquiryEmailEnabled: z.boolean().optional(),

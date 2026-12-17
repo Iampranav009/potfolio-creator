@@ -11,8 +11,8 @@ export async function GET(request: Request) {
   if (!rows) return new Response(null, { status: 404, headers });
 
   const csv = csvDocument([
-    ['Received (UTC)', 'Name', 'Email', 'Message', 'Service needed', 'Project budget', 'Status'],
-    ...rows.map(row => [row.created_at, row.name, row.email, row.message, row.service ?? '', row.budget ?? '',
+    ['Received (UTC)', 'Name', 'Email', 'Phone', 'Message', 'Service needed', 'Project budget', 'Status'],
+    ...rows.map(row => [row.created_at, row.name ?? '', row.email ?? '', row.phone ?? '', row.message, row.service ?? '', row.budget ?? '',
       isEnquiryStatus(row.status) ? enquiryStatuses[row.status] : '']),
   ]);
   return new Response('\ufeff' + csv, { headers: {

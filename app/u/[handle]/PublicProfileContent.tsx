@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowUpRight, Link2 } from 'lucide-react';
 import { availabilityLabels, avatarUrl, isBlockActive, linkUrl, profileAppearance, videoPlayerUrl, type Draft } from '@/lib/profile';
 import { linkIcon } from '@/lib/link-icons';
+import { Inquiry } from './Inquiry';
 import { ShareMenu } from './ShareMenu';
 
 export function PublicProfileContent({ draft, handle, canonical, hideBranding = false, sampleBanner }: {
@@ -46,7 +47,7 @@ export function PublicProfileContent({ draft, handle, canonical, hideBranding = 
         </a><ShareMenu title={link.title} url={link.resumeFile ? new URL(visitPath, canonical).href : link.url} />
       </div>;
     })}</div>
-    {draft.enquiriesEnabled && <p><Link className="profile-link" href={'/u/' + handle + '/contact'}>Send an enquiry</Link></p>}
+    {draft.enquiriesEnabled && <Inquiry profile={draft} handle={handle} demo={!!sampleBanner} />}
     {draft.subscribersEnabled && <p><Link className="profile-link" href={'/u/' + handle + '/subscribe'}>Sign up for email updates</Link></p>}
     <footer className="public-profile-footer"><nav aria-label="Foliolynk information">
       <Link href="/cookies">Cookie preferences</Link>{!sampleBanner && <Link href={'/u/' + handle + '/report'}>Report page</Link>}

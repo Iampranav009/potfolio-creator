@@ -17,10 +17,10 @@ export default async function Enquiries({ searchParams }: { searchParams: Promis
   const inboxPath = '/studio/enquiries';
   const inboxUrl = (filter: string | null, number = 1) => `${inboxPath}?${new URLSearchParams({ ...(filter ? { status: filter } : {}), page: String(number) })}`;
   const returnTo = inboxUrl(status, pageNumber);
-  let enquiries: { id: string; name: string; email: string; message: string; created_at: string;
+  let enquiries: { id: string; name: string | null; email: string | null; phone: string | null; message: string; created_at: string;
     budget: string | null; service: string | null; status: string }[] = [];
   if (page) {
-    const query = database().from('portfolio_enquiries').select('id,name,email,message,created_at,budget,service,status').eq('handle', page.handle);
+    const query = database().from('portfolio_enquiries').select('id,name,email,phone,message,created_at,budget,service,status').eq('handle', page.handle);
     if (status) query.eq('status', status);
     enquiries = checked(await query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + pageSize)) ?? [];
   }
@@ -44,20 +44,21 @@ export default async function Enquiries({ searchParams }: { searchParams: Promis
         <Link href={inboxUrl(null)} aria-current={status === null ? 'page' : undefined}>All</Link>
         {Object.entries(enquiryStatuses).map(([key, label]) => <Link key={key} href={inboxUrl(key)} aria-current={status === key ? 'page' : undefined}>{label}</Link>)}
       </nav>
-      <a className="button secondary" href={'/studio/enquiries/export?handle=' + encodeURIComponent(page.handle)} download>Download enquiries CSV</a>
+      <a className="button secondary" href={'/studio/enquiries/export?handle=' + encodeURIComponent(page.handle)} download>Download all enquiries (.csv)</a>
     </>}
     {filters.result === 'saved' && <p role="status">Enquiry status updated.</p>}
     {filters.result === 'failed' && <p role="alert">Could not update the enquiry status. Try again.</p>}
     {!enquiries.length && <p className="empty">{status || pageNumber > 1 ? 'No enquiries on this page.' : 'No enquiries yet.'}</p>}
     {enquiries.slice(0, pageSize).map(item => <article className="link-card" key={item.id}>
-      <h2>{item.name}</h2>
+      <h2>{item.name || 'Visitor'}</h2>
       <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString('en-GB', { timeZone: 'UTC' })}</time>
       <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.message}</p>
       {(item.service || item.budget) && <dl>
         {item.service && <><dt>Service needed</dt><dd>{item.service}</dd></>}
         {item.budget && <><dt>Project budget</dt><dd>{item.budget}</dd></>}
       </dl>}
-      <a href={'mailto:' + encodeURIComponent(item.email)}>{item.email}</a>
+      {item.email && <a href={'mailto:' + encodeURIComponent(item.email)}>{item.email}</a>}
+      {item.phone && <p><a href={'tel:' + item.phone}>{item.phone}</a></p>}
       <form action={updateStatus}>
         <input name="id" type="hidden" value={item.id} />
         <label>Status<select name="status" defaultValue={item.status}>
