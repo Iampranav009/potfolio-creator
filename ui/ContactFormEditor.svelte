@@ -4,6 +4,7 @@
   let { draft = $bindable(), changed }: { draft: Draft; changed: () => void } = $props();
   let fields = $derived(inquiryFields(draft));
   let open = $state('');
+  let showConfirmation = $state(false);
   function update(id: string, patch: Partial<InquiryField>) {
     draft.inquiryFields = fields.map(f => f.id === id ? { ...f, ...patch } : f);
     changed();
@@ -29,6 +30,20 @@
   {#if draft.enquiriesEnabled}
     <label>Form heading<input maxlength="100" placeholder="Send an enquiry" bind:value={draft.inquiryTitle} oninput={changed} /></label>
     <label>Submit button text<input maxlength="60" placeholder="Submit enquiry" bind:value={draft.inquirySubmitLabel} oninput={changed} /></label>
+    <div class="form-confirmation-settings">
+      <label>Confirmation message
+        <span class="field-note">Shown after a successful submission. Leave blank to use “Form submitted.”</span>
+        <textarea rows="3" maxlength="500" placeholder="Form submitted." bind:value={draft.inquiryConfirmationMessage} oninput={changed}></textarea>
+      </label>
+      <button type="button" class="button secondary small" aria-expanded={showConfirmation}
+        onclick={() => showConfirmation = !showConfirmation}>{showConfirmation ? 'Hide confirmation preview' : 'Preview confirmation'}</button>
+      {#if showConfirmation}
+        <div class="form-confirmation-preview">
+          <span aria-hidden="true">✓</span>
+          <p>{draft.inquiryConfirmationMessage?.trim() || 'Form submitted.'}</p>
+        </div>
+      {/if}
+    </div>
     <label><input type="checkbox" bind:checked={draft.enquiryEmailEnabled} onchange={changed} /> Email me about new enquiries</label>
   {/if}
 </div>

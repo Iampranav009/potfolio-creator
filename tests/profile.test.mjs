@@ -392,3 +392,10 @@ test('contact card escapes injected lines and folds Unicode without splitting ch
   for (const line of card.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75);
   assert.ok(!card.includes('\r\nInjected'));
 });
+
+test('custom confirmation text survives publishing and respects its length limit', () => {
+  const draft = { ...starter('Enquiries'), inquiryConfirmationMessage: 'Thank you!\nWe will contact you soon.' };
+  assert.equal(snapshot(draft).inquiryConfirmationMessage, draft.inquiryConfirmationMessage);
+  assert.equal(draftSchema.safeParse({ ...draft, inquiryConfirmationMessage: 'x'.repeat(501) }).success, false);
+  assert.equal(snapshot({ ...draft, inquiryConfirmationMessage: '' }).inquiryConfirmationMessage, '');
+});

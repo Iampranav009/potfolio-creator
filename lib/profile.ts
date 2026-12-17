@@ -53,6 +53,7 @@ export const draftSchema = z.object({
   name: z.string().max(60),
   bio: z.string().max(300),
   inquiryTitle: z.string().trim().min(1).max(100).optional(),
+  inquiryConfirmationMessage: z.string().trim().max(500).optional(),
   inquirySubmitLabel: z.string().trim().min(1).max(60).optional(),
   inquiryFields: z.array(inquiryFieldSchema).max(30).superRefine((fields, ctx) => {
     if (new Set(fields.map(f => f.id)).size !== fields.length)

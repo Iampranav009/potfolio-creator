@@ -6,7 +6,7 @@ import type { Draft } from '@/lib/profile';
 export function Inquiry({ profile, handle, standalone, demo }: {
   profile: Draft; handle: string; standalone?: boolean; demo?: boolean;
 }) {
-  return <InquiryForm action={demo ? undefined : submitInquiry.bind(null, handle)} submitLabel={profile.inquirySubmitLabel}>
+  return <InquiryForm action={demo ? undefined : submitInquiry.bind(null, handle)} submitLabel={profile.inquirySubmitLabel} confirmationMessage={profile.inquiryConfirmationMessage}>
     {!standalone && <h2>{profile.inquiryTitle || 'Send an enquiry'}</h2>}
     {inquiryFields(profile).map(field => <div key={field.id}>
       {field.type === 'checkboxes' ? <fieldset className="inquiry-choices">

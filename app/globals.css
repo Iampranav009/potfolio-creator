@@ -366,3 +366,13 @@ input[type=color]{height:2.5rem;padding:.25rem;cursor:pointer}
 .enquiry-answers { display:grid; gap:.7rem; }
 .enquiry-answers dt { font-weight:600; }
 .enquiry-answers dd { margin:.2rem 0 0; }
+
+.inquiry-confirmation { justify-items:center; padding:2rem 1.25rem; text-align:center; }
+.inquiry-confirmation-icon { display:grid; place-items:center; width:3rem; height:3rem; border-radius:50%; background:var(--profile-button,#181818); color:var(--profile-button-text,#fff); }
+.inquiry-confirmation p,.form-confirmation-preview p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.inquiry-confirmation p { font-size:1.1rem; line-height:1.6; font-weight:600; }
+.inquiry-confirmation:focus-visible { outline:2px solid currentColor; outline-offset:4px; }
+.form-confirmation-settings { display:grid; gap:.75rem; padding:1rem; border:1px solid var(--border,#d9d9d9); border-radius:.75rem; }
+.form-confirmation-settings button { justify-self:start; }
+.form-confirmation-preview { display:grid; gap:.65rem; justify-items:center; text-align:center; padding:1.25rem; border-radius:.5rem; background:color-mix(in srgb,currentColor 4%,transparent); }
+.form-confirmation-preview > span { display:grid; place-items:center; border:1px solid currentColor; border-radius:50%; width:2rem; height:2rem; }
