@@ -342,3 +342,53 @@ test('published contact form retains choices and required fields', () => {
   assert.equal(snapshot({ ...draft, enquiriesEnabled: false }).enquiriesEnabled, false);
   assert.equal(draftSchema.safeParse({ ...draft, enquiryOptions: [' '] }).success, false);
 });
+
+test('custom inquiry fields survive publishing and reject missing choice options', () => {
+  const draft = { ...starter('Form builder'), inquiryFields: [
+    { id: 'name', label: 'Your full name', type: 'text', required: true },
+    { id: 'email', label: 'Work email', type: 'email', required: false },
+    { id: 'phone', label: 'Mobile', type: 'tel', required: true },
+    { id: 'interests', label: 'What do you need?', type: 'checkboxes', required: true, options: ['Design', 'Development'] },
+  ] };
+  assert.deepEqual(snapshot(draft).inquiryFields, draft.inquiryFields);
+  assert.equal(draftSchema.safeParse({ ...draft, inquiryFields: [...draft.inquiryFields, draft.inquiryFields[0]] }).success, false);
+  assert.equal(draftSchema.safeParse({ ...draft, inquiryFields: draft.inquiryFields.map(f => f.id === 'interests' ? { ...f, options: [] } : f) }).success, false);
+});
+
+test('custom inquiry validation preserves multiple selections and enforces required and listed values', async () => {
+  const { readInquiry, inquiryFields } = await import('../lib/inquiry-fields.ts');
+  const fields = [
+    { id: 'name', label: 'Full name', type: 'text', required: true },
+    { id: 'choice', label: 'Services', type: 'checkboxes', required: true, options: ['Design', 'Development'] },
+  ];
+  const form = new FormData();
+  assert.match(readInquiry(fields, form).error, /Full name/);
+  form.set('field_name', 'A visitor');
+  assert.match(readInquiry(fields, form).error, /Services/);
+  form.append('field_choice', 'Design');
+  form.append('field_choice', 'Development');
+  assert.deepEqual(readInquiry(fields, form).answers[1].value, ['Design', 'Development']);
+  form.append('field_choice', 'Injected option');
+  assert.match(readInquiry(fields, form).error, /listed option/);
+  const legacy = inquiryFields({ enquiryAskService: true, enquiryOptions: ['Consultation'] });
+  assert.equal(legacy.find(f => f.id === 'service').type, 'dropdown');
+});
+
+test('save contact publishes phone and custom saved name without an external URL', () => {
+  const draft = starter('Business profile');
+  draft.links = [{ id: crypto.randomUUID(), title: 'Save my contact', url: '', visible: true,
+    kind: 'contact', contactName: 'Custom display name', contactPhone: '+91 98765 43210', contactCompany: 'My business' }];
+  assert.equal(snapshot(draft).links[0].contactName, 'Custom display name');
+  assert.throws(() => snapshot({ ...draft, links: [{ ...draft.links[0], contactPhone: '123' }] }), /contact phone/);
+});
+
+test('contact card escapes injected lines and folds Unicode without splitting characters', async () => {
+  const { contactCard } = await import('../lib/contact-card.ts');
+  const card = contactCard({ name: 'Business; name\nInjected', phone: '+91 98765 43210',
+    company: 'क'.repeat(100), email: 'hello@example.com' });
+  assert.match(card, /FN:Business\\; name\\nInjected/);
+  assert.match(card, /TEL;TYPE=CELL:\+919876543210/);
+  assert.ok(card.endsWith('END:VCARD\r\n'));
+  for (const line of card.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75);
+  assert.ok(!card.includes('\r\nInjected'));
+});

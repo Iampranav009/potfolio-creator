@@ -349,3 +349,20 @@ input[type=color]{height:2.5rem;padding:.25rem;cursor:pointer}
 .inquiry :is(input,textarea,select) { min-width:0; width:100%; padding:.7rem; border:1px solid color-mix(in srgb,currentColor 35%,transparent); background:var(--profile-bg,white); color:inherit; border-radius:.55rem; font:inherit; font-size:1rem; }
 .inquiry .profile-link { width:100%; justify-content:center; background:var(--profile-button,#181818); color:var(--profile-button-text,white); }
 .inquiry [hidden] { display:none; }
+
+.form-builder-settings,.form-field-body,.form-field-list { display:grid; gap:.8rem; }
+.form-builder-settings { margin-bottom:1.4rem; }
+.form-field-card { border:1px solid var(--border,#d9d9d9); border-radius:.75rem; overflow:hidden; }
+.form-field-toggle { display:flex; align-items:center; justify-content:space-between; gap:1rem; width:100%; padding:1rem; background:transparent; color:inherit; border:0; text-align:left; cursor:pointer; }
+.form-field-toggle span:first-child { display:grid; gap:.3rem; min-width:0; overflow-wrap:anywhere; }
+.form-field-toggle small { opacity:.65; font-weight:400; }
+.form-field-toggle:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+.form-field-body { padding:0 1rem 1rem; }
+.form-option-row { display:flex; gap:.5rem; align-items:center; }
+.form-option-row input { flex:1; min-width:0; }
+.inquiry-choices { border:0; padding:0; margin:0; display:grid; gap:.6rem; min-width:0; }
+.inquiry .inquiry-choice { display:flex; align-items:center; gap:.6rem; }
+.inquiry .inquiry-choice input { width:1.1rem; height:1.1rem; padding:0; flex-shrink:0; }
+.enquiry-answers { display:grid; gap:.7rem; }
+.enquiry-answers dt { font-weight:600; }
+.enquiry-answers dd { margin:.2rem 0 0; }

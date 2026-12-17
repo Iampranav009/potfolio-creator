@@ -123,7 +123,7 @@ export async function exportEnquiries(owner: string, handle?: string) {
   const { page: profile } = await creator(owner, handle);
   if (!profile) return null;
   return readAll((start, end) => db.from('portfolio_enquiries')
-    .select('name,email,phone,message,created_at,budget,service,status').eq('handle', profile.handle)
+    .select('name,email,phone,answers,message,created_at,budget,service,status').eq('handle', profile.handle)
     .order('created_at', { ascending: false }).order('id').range(start, end));
 }
 

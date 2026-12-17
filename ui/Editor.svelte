@@ -6,6 +6,7 @@
   import { imageAccept } from '../lib/profile-image';
   import { prepareProfileImage } from './prepareProfileImage';
   import LinkIcon from './LinkIcon.svelte';
+  import ContactFormEditor from './ContactFormEditor.svelte';
   import Preview from './Preview.svelte';
   import CampaignUrl from './CampaignUrl.svelte';
   import ProfileQr from './ProfileQr.svelte';
@@ -34,10 +35,11 @@
   let suggestion = $state('');
   let timer: ReturnType<typeof setTimeout>;
   let inFlight: Promise<boolean> | null = null;
-  const tabs = ['Content', 'Header', 'Design', 'Enhance'];
+  const tabs = ['Content', 'Header', 'Form', 'Design', 'Enhance'];
   const tabIcons = {
     Content: 'M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7',
     Header: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+    Form: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h2',
     Design: 'M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 2 2 0 0 1 1.5-3.2h2a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5ZM7 11h.01M10 7h.01M15 7h.01M18 10h.01',
     Enhance: 'M12 2 14.4 8.6 21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2ZM19 14v6m-3-3h6',
   };
@@ -367,7 +369,17 @@
                   if (!hasDestination(link) && draft.featured === link.id) draft.featured = null;
                   if (link.kind === 'resume' && !link.title.trim()) link.title = 'Download résumé';
                   changed();
-                }}><option value={undefined}>Link</option><option value="project">Project card</option><option value="heading">Section heading</option><option value="text">Text</option><option value="image">Image</option><option value="video">Video</option><option value="service">Service card</option><option value="whatsapp">WhatsApp enquiry</option><option value="testimonial">Testimonial</option><option value="resume">Résumé</option></select></label>
+                }}><option value={undefined}>Link</option><option value="project">Project card</option><option value="heading">Section heading</option><option value="text">Text</option><option value="image">Image</option><option value="video">Video</option><option value="service">Service card</option><option value="whatsapp">WhatsApp enquiry</option><option value="testimonial">Testimonial</option><option value="resume">Résumé</option><option value="contact">Save contact</option></select></label>
+                {#if link.kind === 'contact'}
+                  <div class="link-card">
+                    <label>Saved contact name<input bind:value={link.contactName} oninput={changed} maxlength="100" placeholder={draft.name || 'Your name or business name'} /></label>
+                    <p class="field-note">Leave blank to use your profile name. The button title above is shown on your portfolio.</p>
+                    <label>Phone number<input type="tel" bind:value={link.contactPhone} oninput={changed} maxlength="30" placeholder="+91 98765 43210" /></label>
+                    <label>Email (optional)<input type="email" bind:value={link.contactEmail} oninput={changed} maxlength="254" /></label>
+                    <label>Business name (optional)<input bind:value={link.contactCompany} oninput={changed} maxlength="100" /></label>
+                    <p class="field-note">Visitors open a contact card and confirm saving it in their contacts app.</p>
+                  </div>
+                {/if}
                 {#if link.kind === 'testimonial'}
                   <label>Client quote<textarea bind:value={link.description} oninput={changed} maxlength="240" rows="3"></textarea></label>
                   <label>Original source URL (optional)<input type="url" bind:value={link.url} oninput={changed} maxlength="2048" /></label>
@@ -492,7 +504,7 @@
               <label>Avatar<input type="file" accept={imageAccept} onchange={(event) => upload(event, 'avatar')} disabled={demo || uploading} /></label>
               {#if draft.avatar}<button type="button" class="button small" onclick={() => { draft.avatar = null; changed(); }}>Remove avatar</button>{/if}
               <label>Profile banner <span class="field-note">PNG, JPEG, WebP, AVIF, or GIF · Large images resize automatically</span><input type="file" accept={imageAccept} onchange={(event) => upload(event, 'banner')} disabled={uploading} /></label>
-              <label>Social sharing image <span class="field-note">PNG, JPEG, WebP, AVIF, or GIF · Large images resize automatically</span><input type="file" accept={imageAccept} onchange={(event) => upload(event, 'shareImage')} disabled={demo || uploading} /></label>
+              <label>Fallback sharing image <span class="field-note">Used when there is no profile avatar · PNG, JPEG, WebP, AVIF, or GIF</span><input type="file" accept={imageAccept} onchange={(event) => upload(event, 'shareImage')} disabled={demo || uploading} /></label>
               {#if draft.shareImage}
                 <img class="profile-thumbnail" src={'/api/avatar?path=' + encodeURIComponent(draft.shareImage)} alt="Social sharing preview" />
                 <button type="button" class="button small" onclick={() => { draft.shareImage = null; changed(); }} disabled={uploading}>Remove sharing image</button>
@@ -510,29 +522,10 @@
                 <button type="button" class="button small danger" onclick={() => { draft.socials.splice(index, 1); changed(); }}>Remove social</button>
               </div>
             {/each}
-            <div class="section-head"><div><h2>Contact form</h2><p>Publish changes to show or hide the form below your links.</p></div></div>
-            <div class="link-card">
-              <label><input type="checkbox" bind:checked={draft.enquiriesEnabled} onchange={changed} /> Show contact form on my public profile</label>
-              {#if draft.enquiriesEnabled}
-                <strong>Required contact fields</strong>
-                <label><input type="checkbox" checked={!draft.enquiryOptionalName} onchange={(e) => { draft.enquiryOptionalName = !e.currentTarget.checked; changed(); }} /> Name</label>
-                <label><input type="checkbox" checked={!draft.enquiryOptionalEmail} onchange={(e) => { draft.enquiryOptionalEmail = !e.currentTarget.checked; changed(); }} /> Email</label>
-                <label><input type="checkbox" bind:checked={draft.enquiryRequirePhone} onchange={changed} /> Phone number</label>
-                <label><input type="checkbox" bind:checked={draft.enquiryEmailEnabled} onchange={changed} /> Email me when I receive an enquiry</label>
-                <label><input type="checkbox" bind:checked={draft.enquiryAskBudget} onchange={changed} /> Ask for a project budget</label>
-                <label><input type="checkbox" bind:checked={draft.enquiryAskService} onchange={changed} /> Ask which service the visitor needs</label>
-                {#if draft.enquiryAskService}
-                  <label>Service dropdown options
-                    <span class="field-note">One per line, up to 30. Leave blank for a text field.</span>
-                    <textarea rows="4" placeholder={'Consultation\nWeb design'} value={(draft.enquiryOptions ?? []).join('\n')}
-                      onchange={(e) => {
-                        draft.enquiryOptions = [...new Set(e.currentTarget.value.split('\n').map(s => s.trim()).filter(Boolean))];
-                        changed();
-                      }}></textarea>
-                  </label>
-                {/if}
-              {/if}
-            </div>
+          </Tabs.Content>
+
+          <Tabs.Content class="tab-content" value="Form">
+            <ContactFormEditor bind:draft {changed} />
           </Tabs.Content>
 
           <Tabs.Content class="tab-content" value="Design">

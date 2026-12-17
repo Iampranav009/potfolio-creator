@@ -1,5 +1,6 @@
 <script lang="ts">
   import { availabilityLabels, avatarUrl, isBlockActive, profileAppearance, videoPlayerUrl, type Draft } from '../lib/profile';
+  import { inquiryFields } from '../lib/inquiry-fields';
   import { onMount } from 'svelte';
   import LinkIcon from './LinkIcon.svelte';
   let { draft, demoBanner = '', hideBranding = false }: { draft: Draft; demoBanner?: string; hideBranding?: boolean } = $props();
@@ -53,16 +54,19 @@
     {/each}
   </div>
   {#if draft.enquiriesEnabled}<div class="inquiry">
-    <strong>Send an enquiry</strong>
-    <label>Name{draft.enquiryOptionalName ? '' : ' *'}<input disabled /></label>
-    <label>Email{draft.enquiryOptionalEmail ? '' : ' *'}<input disabled /></label>
-    <label>Phone number{draft.enquiryRequirePhone ? ' *' : ''}<input disabled /></label>
-    {#if draft.enquiryAskService}<label>Service needed
-      {#if draft.enquiryOptions?.length}<select disabled><option>Choose a service</option>{#each draft.enquiryOptions as option}<option>{option}</option>{/each}</select>
-      {:else}<input disabled />{/if}</label>{/if}
-    {#if draft.enquiryAskBudget}<label>Project budget<input disabled /></label>{/if}
-    <label>Message *<textarea disabled rows="3"></textarea></label>
-    <span class="profile-link">Submit enquiry</span>
+    <strong>{draft.inquiryTitle || 'Send an enquiry'}</strong>
+    {#each inquiryFields(draft) as field}
+      {#if field.type === 'checkboxes'}
+        <fieldset class="inquiry-choices"><legend>{field.label}{field.required ? ' *' : ''}</legend>
+          {#each field.options ?? [] as option}<label class="inquiry-choice"><input type="checkbox" disabled />{option}</label>{/each}
+        </fieldset>
+      {:else}<label>{field.label}{field.required ? ' *' : ''}
+        {#if field.type === 'dropdown'}<select disabled><option>Choose an option</option>{#each field.options ?? [] as option}<option>{option}</option>{/each}</select>
+        {:else if field.type === 'textarea'}<textarea disabled rows="3"></textarea>
+        {:else}<input disabled />{/if}
+      </label>{/if}
+    {/each}
+    <span class="profile-link">{draft.inquirySubmitLabel || 'Submit enquiry'}</span>
   </div>{/if}
   {#if draft.subscribersEnabled}<p><span class="profile-link">Sign up for email updates</span></p>{/if}
   <footer class="public-profile-footer">

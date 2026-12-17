@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Context): Promise<Metadata> {
   const { title, description } = profileSearchPreview(draft);
   const site = siteUrl();
   const url = new URL('/u/' + handle, site).href;
-  const cover = draft.shareImage ?? draft.banner ?? draft.avatar;
+  const cover = draft.avatar ?? draft.shareImage ?? draft.banner;
   const images = cover ? [{ url: new URL(avatarUrl(cover, handle), site).href, alt: `${draft.name} on ${siteName}` }] : undefined;
   return {
     title: { absolute: title }, description,
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Context): Promise<Metadata> {
     robots: draft.noIndex ? { index: false, follow: true, googleBot: { index: false, follow: true } }
       : { index: true, follow: true },
     openGraph: { type: 'profile', siteName, title, description, url, images },
-    twitter: { card: (draft.shareImage || draft.banner) && images ? 'summary_large_image' : 'summary', title, description, images },
+    twitter: { card: !draft.avatar && (draft.shareImage || draft.banner) && images ? 'summary_large_image' : 'summary', title, description, images },
   };
 }
 

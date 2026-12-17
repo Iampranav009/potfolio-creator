@@ -37,9 +37,31 @@ export const themes = {
 };
 export const availabilityLabels = { available: 'Available for work', limited: 'Limited availability', unavailable: 'Currently unavailable' } as const;
 
+export const inquiryFieldSchema = z.object({
+  id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+  label: z.string().trim().min(1).max(100),
+  type: z.enum(['text', 'textarea', 'email', 'tel', 'dropdown', 'checkboxes']),
+  required: z.boolean(),
+  options: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
+}).superRefine((field, ctx) => {
+  if (['dropdown', 'checkboxes'].includes(field.type) && !field.options?.length)
+    ctx.addIssue({ code: 'custom', message: 'Add at least one option.' });
+  if (field.options && new Set(field.options).size !== field.options.length)
+    ctx.addIssue({ code: 'custom', message: 'Options must be unique.' });
+});
 export const draftSchema = z.object({
   name: z.string().max(60),
   bio: z.string().max(300),
+  inquiryTitle: z.string().trim().min(1).max(100).optional(),
+  inquirySubmitLabel: z.string().trim().min(1).max(60).optional(),
+  inquiryFields: z.array(inquiryFieldSchema).max(30).superRefine((fields, ctx) => {
+    if (new Set(fields.map(f => f.id)).size !== fields.length)
+      ctx.addIssue({ code: 'custom', message: 'Field IDs must be unique.' });
+    for (const [id, type] of [['name', 'text'], ['email', 'email'], ['phone', 'tel']]) {
+      if (!fields.some(f => f.id === id && f.type === type))
+        ctx.addIssue({ code: 'custom', message: 'Keep name, email and phone contact fields.' });
+    }
+  }).optional(),
   enquiryOptionalName: z.boolean().optional(),
   enquiryOptionalEmail: z.boolean().optional(),
   enquiryRequirePhone: z.boolean().optional(),
@@ -66,7 +88,11 @@ export const draftSchema = z.object({
     archived: z.boolean().optional(),
     startsAt: z.iso.datetime().optional(),
     endsAt: z.iso.datetime().optional(),
-    kind: z.enum(['link', 'project', 'heading', 'text', 'image', 'video', 'service', 'whatsapp', 'testimonial', 'resume']).optional(),
+    kind: z.enum(['link', 'project', 'heading', 'text', 'image', 'video', 'service', 'whatsapp', 'testimonial', 'resume', 'contact']).optional(),
+    contactName: z.string().trim().max(100).optional(),
+    contactPhone: z.string().trim().max(30).optional(),
+    contactEmail: z.string().trim().max(254).optional(),
+    contactCompany: z.string().trim().max(100).optional(),
     whatsappNumber: z.string().max(32).optional(),
     whatsappMessage: z.string().max(300).optional(),
     image: imagePath.optional(),
@@ -213,6 +239,11 @@ export function snapshot(input: Draft) {
   if (links.some(link => link.kind === 'whatsapp' && !whatsappUrl(link.whatsappNumber, link.whatsappMessage))) {
     throw new Error('Enter a WhatsApp number with its country code.');
   }
+  if (links.some(link => link.kind === 'contact' && (!/^\+?[0-9 ()-]+$/.test(link.contactPhone ?? '') ||
+    !/^[0-9]{7,15}$/.test((link.contactPhone ?? '').replace(/\D/g, '')))))
+    throw new Error('Add a valid contact phone number with 7–15 digits.');
+  if (links.some(link => link.kind === 'contact' && link.contactEmail && !z.email().safeParse(link.contactEmail).success))
+    throw new Error('Use a valid contact email address.');
   if (links.some(link => link.kind === 'resume' && !link.resumeFile && !linkUrl.safeParse(link.url).success)) {
     throw new Error('Add a valid HTTP or HTTPS résumé URL.');
   }

@@ -39,12 +39,13 @@ export function PublicProfileContent({ draft, handle, canonical, hideBranding = 
       }
       if (link.kind === 'image') return <figure key={link.id} className="profile-content-block">{link.image && <img src={avatarUrl(link.image, handle)} alt={link.imageAlt ?? ''} loading="lazy" />}<figcaption>{link.title}</figcaption></figure>;
       const icon = link.icon && linkIcon(link.icon, link.iconColor);
-      const visitPath = sampleBanner ? link.url : '/api/visit/' + handle + '?link=' + link.id;
+      const contactPath = '/u/' + handle + '/contact-card/' + link.id;
+      const visitPath = link.kind === 'contact' ? (sampleBanner ? undefined : contactPath) : sampleBanner ? link.url : '/api/visit/' + handle + '?link=' + link.id;
       return <div key={link.id} className={'public-link-row profile-link' + (link.id === draft.featured ? ' featured' : '')}>
         <a href={visitPath} className="public-link-target">
         {icon && <svg className="profile-link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={icon.path} fill={icon.fill} /></svg>}
         <span className="profile-link-title">{link.image && <img className="profile-thumbnail" src={avatarUrl(link.image, handle)} alt={link.imageAlt ?? ''} loading="lazy" />}{link.title}{(link.kind === 'project' || link.kind === 'service') && link.description && <small className="profile-project-description">{link.description}</small>}{link.kind === 'service' && link.priceLabel && <small className="profile-project-description">{link.priceLabel}</small>}</span><ArrowUpRight className="profile-arrow" strokeWidth={1.8} aria-hidden="true" />
-        </a><ShareMenu title={link.title} url={link.resumeFile ? new URL(visitPath, canonical).href : link.url} />
+        </a><ShareMenu title={link.title} url={link.kind === 'contact' ? new URL(contactPath, canonical).href : link.resumeFile ? new URL(visitPath!, canonical).href : link.url} />
       </div>;
     })}</div>
     {draft.enquiriesEnabled && <Inquiry profile={draft} handle={handle} demo={!!sampleBanner} />}
